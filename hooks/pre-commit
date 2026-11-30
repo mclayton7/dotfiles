@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Secrets guard: refuse commits that stage key/token files or secret-looking content.
+set -euo pipefail
+bad_paths='(^|/)(private_)?(dot_|\.)(ssh|gnupg|kube)(/|$)|(^|/)gh/hosts\.yml$|\.pem$|(^|/)(private_)?id_(rsa|ed25519|ecdsa|dsa)'
+bad_content='BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}'
+fail=0
+while IFS= read -r -d '' f; do
+  if [[ "$f" =~ $bad_paths ]]; then echo "secrets guard: refusing path: $f" >&2; fail=1; continue; fi
+  if git show ":$f" 2>/dev/null | grep -qE "$bad_content"; then
+    echo "secrets guard: secret-looking content in: $f" >&2; fail=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+if [ "$fail" -ne 0 ]; then
+  echo "Commit blocked. Keep secrets out of the dotfiles repo (see README)." >&2
+  exit 1
+fi

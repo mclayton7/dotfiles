@@ -1,0 +1,25 @@
+{{- /* Asked once on `chezmoi init`; answers are stored in the local chezmoi.toml only. */ -}}
+{{- $name := promptStringOnce . "name" "Your full name (for git)" -}}
+{{- $work := promptBoolOnce . "work" "Is this a work machine" -}}
+{{- $email := "" -}}
+{{- if $work -}}
+{{-   $email = promptStringOnce . "email_work" "Work email (for git)" -}}
+{{- else -}}
+{{-   $email = promptStringOnce . "email_personal" "Personal email (for git)" -}}
+{{- end -}}
+{{- $wsl := false -}}
+{{- if eq .chezmoi.os "linux" -}}
+{{-   $wsl = .chezmoi.kernel.osrelease | lower | contains "microsoft" -}}
+{{- end -}}
+[data]
+    name = {{ $name | quote }}
+    work = {{ $work }}
+    email = {{ $email | quote }}
+{{- if $work }}
+    email_work = {{ $email | quote }}
+{{- else }}
+    email_personal = {{ $email | quote }}
+{{- end }}
+    # Templates branch on these instead of .chezmoi.os so tests can render any platform.
+    os = {{ .chezmoi.os | quote }}
+    wsl = {{ $wsl }}

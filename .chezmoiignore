@@ -1,0 +1,16 @@
+# Repo-only files, never applied to $HOME
+docs/
+tests/
+hooks/
+README.md
+.superpowers/
+
+# Secrets are never managed by this repo
+.ssh
+.ssh/**
+.gnupg
+.gnupg/**
+.kube
+.kube/**
+.config/gh
+.config/gh/**
