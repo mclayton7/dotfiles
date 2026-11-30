@@ -7,18 +7,20 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 test_config_data() {
   local out
   out="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --init \
-    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=true" \
+    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=true,Start or attach tmux in every new shell=true" \
     < "$REPO/.chezmoi.toml.tmpl")" || { echo "  FAIL: render error"; return 1; }
   assert_contains "$out" 'email = "w@x"' &&
   assert_contains "$out" 'work = true' &&
-  assert_contains "$out" 'os = "darwin"' &&
-  assert_contains "$out" 'wsl = false' || return 1
+  assert_contains "$out" 'os = "(darwin|linux)"' &&
+  assert_contains "$out" 'wsl = (true|false)' &&
+  assert_contains "$out" 'tmux_autostart = true' &&
+  assert_contains "$out" "^sourceDir = \"$REPO\"" || return 1
   # .ps1 scripts must run under PowerShell 7 (pwsh), not Windows PowerShell 5.1
   assert_contains "$out" '^\[interpreters\.ps1\]' && assert_contains "$out" 'command = "pwsh"' || return 1
   out="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --init \
-    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=false" \
+    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=false,Start or attach tmux in every new shell=false" \
     < "$REPO/.chezmoi.toml.tmpl")"
-  assert_contains "$out" 'email = "p@x"' && assert_contains "$out" 'work = false'
+  assert_contains "$out" 'email = "p@x"' && assert_contains "$out" 'work = false' && assert_contains "$out" 'tmux_autostart = false'
 }
 
 test_secrets_guard() {
@@ -38,6 +40,11 @@ test_secrets_guard() {
   echo "token = ghp_$(printf 'a%.0s' {1..36})" > "$r/dot_foo"; git -C "$r" add dot_foo
   if git -C "$r" commit -qm tok >/dev/null 2>&1; then echo "  FAIL: github token commit allowed"; return 1; fi
   git -C "$r" reset -q; rm -f "$r/dot_foo"
+  echo "export LITELLM_API_KEY=\"sk-$(printf 'b%.0s' {1..22})\"" > "$r/dot_foo"; git -C "$r" add dot_foo
+  if git -C "$r" commit -qm sk >/dev/null 2>&1; then echo "  FAIL: sk- key commit allowed"; return 1; fi
+  git -C "$r" reset -q
+  echo "run the task-runner-configuration-helper-script" > "$r/dot_foo"; git -C "$r" add dot_foo
+  git -C "$r" commit -qm words >/dev/null 2>&1 || { echo "  FAIL: 'task-...' text blocked as sk- key"; return 1; }
   echo "[user]" > "$r/dot_gitconfig.tmpl"; git -C "$r" add dot_gitconfig.tmpl
   git -C "$r" commit -qm ok >/dev/null 2>&1 || { echo "  FAIL: harmless commit blocked"; return 1; }
 }
@@ -63,6 +70,7 @@ test_gitconfig() {
     [ "$(gitcfg "$p" push.autoSetupRemote)" = "true" ] || { echo "  FAIL: autoSetupRemote $p"; return 1; }
     [ "$(gitcfg "$p" filter.lfs.required)" = "true" ] || { echo "  FAIL: lfs $p"; return 1; }
     [ "$(gitcfg "$p" include.path)" = "~/.gitconfig.local" ] || { echo "  FAIL: include $p"; return 1; }
+    [ "$(gitcfg "$p" core.editor)" = "vim" ] || { echo "  FAIL: editor $p"; return 1; }
   done
   [ "$(gitcfg "$MAC" core.autocrlf)" = "input" ] && [ "$(gitcfg "$LINUX" core.autocrlf)" = "input" ] &&
   [ "$(gitcfg "$WSL" core.autocrlf)" = "input" ] && [ "$(gitcfg "$WIN" core.autocrlf)" = "true" ] || { echo "  FAIL: autocrlf"; return 1; }
@@ -73,6 +81,16 @@ test_gitconfig() {
   [ "$(gitcfg '{"os":"darwin","work":true,"email":"w@x"}' user.email)" = "w@x" ] || { echo "  FAIL: work email"; return 1; }
   # local overrides win: include must be the last section
   [ "$(render dot_gitconfig.tmpl "$MAC" | grep -E '^\[' | tail -1)" = "[include]" ] || { echo "  FAIL: include not last"; return 1; }
+}
+
+test_git_ignore() {               # work machines also keep CLAUDE.md and .claude/ out of repos
+  local w p
+  w="$(render private_dot_config/git/ignore.tmpl '{"work":true}')"; p="$(render private_dot_config/git/ignore.tmpl '{"work":false}')"
+  for x in '^\*\*/\.claude/settings\.local\.json$' '^\.codegraph/$'; do
+    assert_contains "$w" "$x" && assert_contains "$p" "$x" || return 1
+  done
+  assert_contains "$w" '^CLAUDE\.md$' && assert_contains "$w" '^\.claude/$' &&
+  assert_not_contains "$p" '^CLAUDE\.md$' && assert_not_contains "$p" '^\.claude/$'
 }
 
 test_aliases() {
@@ -97,15 +115,24 @@ test_zshrc() {
   for p in "$MAC" "$LINUX" "$WSL"; do
     out="$(render dot_zshrc.tmpl "$p")" || { echo "  FAIL: render $p"; return 1; }
     printf '%s\n' "$out" > "$TMP/zshrc"; zsh -n "$TMP/zshrc" || { echo "  FAIL: syntax $p"; return 1; }
-    assert_contains "$out" 'oh-my-posh init zsh --config' && assert_contains "$out" 'zoxide init zsh' &&
-    assert_contains "$out" 'fzf --zsh' && assert_contains "$out" '\.zshrc\.local' &&
-    assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'starship' || return 1
+    assert_contains "$out" 'starship init zsh' && assert_contains "$out" 'zoxide init zsh' &&
+    assert_contains "$out" 'fzf --zsh' && assert_contains "$out" 'examples/completion\.zsh' &&
+    assert_contains "$out" '\.zshrc\.local' && assert_contains "$out" 'NVM_DIR/nvm\.sh' &&
+    assert_contains "$out" '\.dotnet/tools' &&
+    assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'oh-my-posh' || return 1
+    assert_not_contains "$out" 'tmux new-session' || return 1     # tmux autostart is opt-in
   done
   mac="$(render dot_zshrc.tmpl "$MAC")"; lin="$(render dot_zshrc.tmpl "$LINUX")"; wsl="$(render dot_zshrc.tmpl "$WSL")"
-  for pat in '\.rd/bin' 'iterm2_shell_integration' 'docker/completions' '\.dotnet/tools'; do
+  for pat in '\.rd/bin' 'iterm2_shell_integration' 'docker/completions'; do
     assert_contains "$mac" "$pat" && assert_not_contains "$lin" "$pat" && assert_not_contains "$wsl" "$pat" || return 1
   done
   assert_contains "$wsl" 'clip\.exe' && assert_not_contains "$lin" 'clip\.exe' && assert_not_contains "$mac" 'clip\.exe' || return 1
+  assert_contains "$wsl" '_ZO_EXCLUDE_DIRS' && assert_not_contains "$lin" '_ZO_EXCLUDE_DIRS' && assert_not_contains "$mac" '_ZO_EXCLUDE_DIRS' || return 1
+  # tmux autostart when opted in: last real block, after .zshrc.local, skipped inside tmux and VS Code
+  out="$(render dot_zshrc.tmpl '{"os":"linux","wsl":true,"tmux_autostart":true}')"
+  printf '%s\n' "$out" > "$TMP/zshrc_tmux"; zsh -n "$TMP/zshrc_tmux" || { echo "  FAIL: syntax with tmux autostart"; return 1; }
+  assert_contains "$out" 'tmux new-session -A -s default' && assert_contains "$out" 'TERM_PROGRAM" != "vscode"' || return 1
+  [ "$(grep -n 'tmux new-session' <<<"$out" | cut -d: -f1)" -gt "$(grep -n 'zshrc\.local' <<<"$out" | tail -1 | cut -d: -f1)" ] || { echo "  FAIL: tmux autostart before .zshrc.local"; return 1; }
   # zprofile
   out="$(render dot_zprofile.tmpl "$MAC")"; assert_contains "$out" '/opt/homebrew/bin/brew' || return 1
   out="$(render dot_zprofile.tmpl "$LINUX")"; assert_contains "$out" 'linuxbrew' && assert_not_contains "$out" '/opt/homebrew' || return 1
@@ -117,7 +144,7 @@ test_zshrc() {
   # oh-my-zsh external: unix only, git-repo
   out="$(render .chezmoiexternal.toml.tmpl "$MAC")"; assert_contains "$out" '\.oh-my-zsh' && assert_contains "$out" 'git-repo' || return 1
   out="$(render .chezmoiexternal.toml.tmpl "$WIN")"; assert_not_contains "$out" 'oh-my-zsh' || return 1
-  jq -e . "$REPO/dot_config/oh-my-posh/theme.omp.json" >/dev/null || { echo "  FAIL: theme json"; return 1; }
+  python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$REPO/private_dot_config/starship.toml" || { echo "  FAIL: starship.toml"; return 1; }
 }
 
 # tmux_loads <file> — exit 0 if tmux sources the file without errors (isolated server).
@@ -136,14 +163,15 @@ test_tmux() {
     out="$(render dot_tmux.conf.tmpl "$p")" || { echo "  FAIL: render $p"; return 1; }
     printf '%s\n' "$out" > "$TMP/tmux.conf"
     tmux_loads "$TMP/tmux.conf" || { echo "  FAIL: tmux rejects config for $p"; return 1; }
-    assert_contains "$out" 'set -g mouse on' || return 1
+    assert_contains "$out" 'set -g mouse on' && assert_contains "$out" 'extended-keys on' &&
+    assert_contains "$out" 'focus-events on' && assert_contains "$out" 'mode-keys vi' || return 1
   done
   assert_contains "$(render dot_tmux.conf.tmpl "$MAC")" 'pbcopy' &&
   assert_contains "$(render dot_tmux.conf.tmpl "$WSL")" 'clip\.exe' &&
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
 }
 
-PS_PROFILE="dot_config/powershell/profile.ps1.tmpl"
+PS_PROFILE="private_dot_config/powershell/profile.ps1.tmpl"
 PS_STUB="run_onchange_after_20-powershell-profile-stub.ps1.tmpl"
 
 test_pwsh_profile() {
@@ -151,7 +179,7 @@ test_pwsh_profile() {
   out="$(render "$PS_PROFILE" "$WIN")" || { echo "  FAIL: render"; return 1; }
   printf '%s\n' "$out" > "$TMP/profile.ps1"
   pwsh_parses "$TMP/profile.ps1" || { echo "  FAIL: parse"; return 1; }
-  assert_contains "$out" 'oh-my-posh init pwsh --config' && assert_contains "$out" 'theme\.omp\.json' &&
+  assert_contains "$out" 'starship init powershell' && assert_not_contains "$out" 'oh-my-posh' &&
   assert_contains "$out" 'zoxide init powershell' && assert_contains "$out" "PSReadlineChordReverseHistory 'Ctrl\+r'" &&
   assert_contains "$out" "PSReadlineChordProvider 'Ctrl\+t'" && assert_contains "$out" 'local\.ps1' &&
   assert_contains "$out" 'function ggs \{ git status @args \}' || return 1
@@ -199,7 +227,7 @@ test_install_scripts() {
   printf '#!/bin/sh\nexit 1\n' > "$fb/apt-get"; printf '#!/bin/sh\nexit 1\n' > "$fb/curl"
   printf '#!/bin/sh\necho chsh-called >&2\nexit 0\n' > "$fb/chsh"; chmod +x "$fb"/*
   out="$(env -i HOME="$h" SHELL=/bin/zsh PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)" || { echo "  FAIL: linux script exited non-zero: $out"; return 1; }
-  assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install' && assert_contains "$out" 'oh-my-posh' || return 1
+  assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install' && assert_contains "$out" 'starship' || return 1
   assert_not_contains "$out" 'chsh-called' || return 1           # already zsh -> no chsh
   out="$(env -i HOME="$h" SHELL=/bin/bash PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)"
   assert_contains "$out" 'chsh-called' || return 1               # bash -> chsh to zsh
@@ -240,7 +268,7 @@ test_managed_per_os() {
   for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^\.config/powershell/profile\.ps1$'; do
     assert_contains "$w" "$x" && assert_not_contains "$m" "$x" && assert_not_contains "$l" "$x" || return 1
   done
-  for x in '^\.gitconfig$' '^\.config/oh-my-posh/theme\.omp\.json$' '^\.config/git/ignore$'; do
+  for x in '^\.gitconfig$' '^\.config/starship\.toml$' '^\.config/git/ignore$'; do
     assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_contains "$w" "$x" || return 1
   done
 }
@@ -270,7 +298,7 @@ test_lf_line_endings() {          # Windows autocrlf=true must not turn scripts 
   done
 }
 
-test_font_failure_reported() {    # oh-my-posh missing after winget -> font failure must be reported, not skipped
+test_font_failure_reported() {    # font not installed (here: not Windows) -> failure must be reported, not skipped
   local out
   render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win3.ps1"
   out="$(env -i HOME="$TMP" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win3.ps1" 2>&1)"

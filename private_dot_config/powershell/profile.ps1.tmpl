@@ -8,9 +8,9 @@
 
 function Test-Command($Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 
-# --- prompt ---
-if (Test-Command oh-my-posh) {
-    oh-my-posh init pwsh --config "$HOME/.config/oh-my-posh/theme.omp.json" | Invoke-Expression
+# --- prompt (config: ~/.config/starship.toml) ---
+if (Test-Command starship) {
+    Invoke-Expression (& starship init powershell)
 }
 
 # --- zoxide: z <dir>, zi to pick ---

@@ -27,13 +27,34 @@ if ($env:OS -eq 'Windows_NT') {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
-# Nerd Font for oh-my-posh glyphs (set it in Windows Terminal: Settings > Profile > Appearance)
-if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
-    oh-my-posh font install meslo *> $null
-    if ($LASTEXITCODE -ne 0) { $failed += 'Meslo Nerd Font' }
-} else {
-    $failed += 'Meslo Nerd Font (oh-my-posh not found)'
+# Nerd Font for starship glyphs, installed for this user only (no admin).
+# Then set it in Windows Terminal: Settings > Profile > Appearance > Font face > MesloLGM Nerd Font.
+function Install-MesloNerdFont {
+    if ($env:OS -ne 'Windows_NT') { return $false }
+    $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+    if (Get-ChildItem $fontDir -Filter 'MesloLGMNerdFont-*.ttf' -ErrorAction SilentlyContinue) { return $true }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("meslo-" + [guid]::NewGuid())
+    try {
+        New-Item -ItemType Directory -Force $tmp, $fontDir | Out-Null
+        Write-Host '[install] Meslo Nerd Font'
+        Invoke-WebRequest 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Meslo.zip' -OutFile "$tmp/Meslo.zip" -ErrorAction Stop
+        Expand-Archive "$tmp/Meslo.zip" -DestinationPath $tmp -Force
+        $reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+        $fonts = @(Get-ChildItem $tmp -Filter 'MesloLGMNerdFont-*.ttf')
+        if (-not $fonts.Count) { return $false }
+        foreach ($f in $fonts) {
+            $dest = Join-Path $fontDir $f.Name
+            Copy-Item $f.FullName $dest -Force
+            New-ItemProperty -Path $reg -Name "$($f.BaseName) (TrueType)" -Value $dest -PropertyType String -Force | Out-Null
+        }
+        return $true
+    } catch {
+        return $false
+    } finally {
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
 }
+if (-not (Install-MesloNerdFont)) { $failed += 'Meslo Nerd Font' }
 
 if ($failed.Count) {
     Write-Host "[install] Failed: $($failed -join ', ')"

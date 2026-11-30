@@ -7,10 +7,17 @@
 {{- else -}}
 {{-   $email = promptStringOnce . "email_personal" "Personal email (for git)" -}}
 {{- end -}}
+{{- $tmux := false -}}
+{{- if ne .chezmoi.os "windows" -}}
+{{-   $tmux = promptBoolOnce . "tmux_autostart" "Start or attach tmux in every new shell" -}}
+{{- end -}}
 {{- $wsl := false -}}
 {{- if eq .chezmoi.os "linux" -}}
 {{-   $wsl = .chezmoi.kernel.osrelease | lower | contains "microsoft" -}}
 {{- end -}}
+# Remember where this repo is cloned (e.g. ~/dotfiles), so later commands don't fall back to ~/.local/share/chezmoi.
+sourceDir = {{ .chezmoi.sourceDir | quote }}
+
 [data]
     name = {{ $name | quote }}
     work = {{ $work }}
@@ -20,6 +27,7 @@
 {{- else }}
     email_personal = {{ $email | quote }}
 {{- end }}
+    tmux_autostart = {{ $tmux }}
     # Templates branch on these instead of .chezmoi.os so tests can render any platform.
     os = {{ .chezmoi.os | quote }}
     wsl = {{ $wsl }}
