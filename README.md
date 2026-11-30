@@ -84,11 +84,7 @@ If your company doesn't allow signing in to a personal GitHub account, make this
 
 ## Secrets
 
-Keys, tokens, `.ssh`, `.gnupg`, `.kube` and `gh` auth never go in this repo. `.chezmoiignore` excludes them, and a pre-commit hook (`hooks/`) blocks key files and token-like strings. After cloning the source repo, turn the hook on with:
-
-```sh
-git -C "$(chezmoi source-path)" config core.hooksPath hooks
-```
+Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, `gh` auth, `.netrc`, `.npmrc` and others) never go in this repo. `.chezmoiignore` makes `chezmoi add` refuse them. A pre-commit hook (`hooks/pre-commit`) also blocks key files and token-like strings, and `chezmoi apply` turns that hook on automatically on every machine.
 
 ## Repo layout
 
