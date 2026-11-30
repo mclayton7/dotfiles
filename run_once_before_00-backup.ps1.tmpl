@@ -1,0 +1,12 @@
+# Managed by chezmoi. Windows only. Runs once per machine, before chezmoi first overwrites these files.
+# (The PowerShell profile is backed up by the profile-stub script.)
+$dest = Join-Path $HOME (".dotfiles-backup/" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+foreach ($f in @('.gitconfig')) {
+    $src = Join-Path $HOME $f
+    if (Test-Path $src -PathType Leaf) {
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        Copy-Item $src $dest
+        Write-Host "[backup] $f -> $dest"
+    }
+}
+exit 0

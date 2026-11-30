@@ -1,0 +1,37 @@
+# Managed by chezmoi. Windows only. Installs core tools with winget and PowerShell modules from PSGallery.
+# Best-effort: a failure is reported at the end and never aborts `chezmoi apply`.
+# packages hash: {{ .packages | toJson | sha256sum }}
+$failed = @()
+
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    $failed += 'winget not found (install "App Installer" from the Microsoft Store)'
+} else {
+    foreach ($id in @({{ range $i, $p := .packages.winget }}{{ if $i }}, {{ end }}{{ $p | squote }}{{ end }})) {
+        winget list --id $id --exact --accept-source-agreements *> $null
+        if ($LASTEXITCODE -eq 0) { continue }
+        Write-Host "[install] winget install $id"
+        winget install --id $id --exact --silent --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) { $failed += "winget $id" }
+    }
+}
+
+foreach ($m in @({{ range $i, $p := .packages.psgallery }}{{ if $i }}, {{ end }}{{ $p | squote }}{{ end }})) {
+    if (Get-Module -ListAvailable $m) { continue }
+    Write-Host "[install] Install-Module $m"
+    try { Install-Module $m -Scope CurrentUser -Force -ErrorAction Stop }
+    catch { $failed += "PSGallery $m" }
+}
+
+# Nerd Font for oh-my-posh glyphs (set it in Windows Terminal: Settings > Profile > Appearance)
+if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
+    oh-my-posh font install meslo *> $null
+    if ($LASTEXITCODE -ne 0) { $failed += 'Meslo Nerd Font' }
+}
+
+if ($failed.Count) {
+    Write-Host "[install] Failed: $($failed -join ', ')"
+    Write-Host "[install] Everything else was installed. Fix the items above and run 'chezmoi apply' again."
+} else {
+    Write-Host '[install] All packages present.'
+}
+exit 0

@@ -1,0 +1,10 @@
+# Core tools installed on every machine. Edit a list and `chezmoi apply` re-runs the installer.
+packages:
+  brew:   [git, git-lfs, gh, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, oh-my-posh, powershell]
+  casks:  [font-meslo-lg-nerd-font]
+  apt:    [git, git-lfs, zsh, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip]
+  script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin
+    - { name: oh-my-posh, url: "https://ohmyposh.dev/install.sh", args: ["-d", "~/.local/bin"] }
+    - { name: zoxide,     url: "https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh", args: [] }
+  winget: [Git.Git, GitHub.GitLFS, GitHub.cli, twpayne.chezmoi, Microsoft.PowerShell, junegunn.fzf, ajeetdsouza.zoxide, sharkdp.fd, sharkdp.bat, BurntSushi.ripgrep.MSVC, JanDeDobbeleer.OhMyPosh]
+  psgallery: [PSFzf]

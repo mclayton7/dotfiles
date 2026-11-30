@@ -141,8 +141,6 @@ test_tmux() {
   assert_contains "$(render dot_tmux.conf.tmpl "$MAC")" 'pbcopy' &&
   assert_contains "$(render dot_tmux.conf.tmpl "$WSL")" 'clip\.exe' &&
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
-  assert_contains "$(render .chezmoiignore "$WIN")" '^\.tmux\.conf$' &&
-  assert_not_contains "$(render .chezmoiignore "$MAC")" '^\.tmux\.conf$'
 }
 
 PS_PROFILE="dot_config/powershell/profile.ps1.tmpl"
@@ -165,10 +163,6 @@ test_pwsh_profile() {
   out="$(env -i HOME="$TMP/pshome" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -Command ". '$TMP/profile.ps1'" 2>&1)"
   [ -z "$out" ] || { echo "  FAIL: bare profile output: $out"; return 1; }
   # only applied on Windows
-  assert_not_contains "$(render .chezmoiignore "$WIN")" '^\.config/powershell' &&
-  assert_contains "$(render .chezmoiignore "$MAC")" '^\.config/powershell' || return 1
-  assert_not_contains "$(render .chezmoiignore "$WIN")" "^${PS_STUB%.tmpl}$" &&
-  assert_contains "$(render .chezmoiignore "$MAC")" "^${PS_STUB%.tmpl}$"
 }
 
 # The stub at $PROFILE (OneDrive-redirected Documents on Windows) only dot-sources the real profile.
@@ -186,6 +180,69 @@ test_pwsh_stub() {
   local before; before="$(cat "$prof")"
   env HOME="$h" "$pwsh" -NoProfile -NonInteractive -File "$TMP/stub.ps1" >/dev/null
   [ "$(cat "$prof")" = "$before" ] && [ "$(ls -d "$h"/.dotfiles-backup/* | wc -l | tr -d ' ')" = 1 ] || { echo "  FAIL: second run not a no-op"; return 1; }
+}
+
+INSTALL_SH="run_onchange_before_10-install-packages.sh.tmpl"
+INSTALL_PS="run_onchange_before_10-install-packages.ps1.tmpl"
+BACKUP_SH="run_once_before_00-backup.sh.tmpl"
+BACKUP_PS="run_once_before_00-backup.ps1.tmpl"
+
+test_install_scripts() {
+  local out fb="$TMP/fakebin" h="$TMP/insthome"
+  render "$INSTALL_SH" "$MAC" > "$TMP/i_mac.sh" && bash -n "$TMP/i_mac.sh" || { echo "  FAIL: mac script"; return 1; }
+  assert_contains "$(cat "$TMP/i_mac.sh")" 'brew bundle' || return 1
+  render "$INSTALL_SH" "$LINUX" > "$TMP/i_lin.sh" && bash -n "$TMP/i_lin.sh" || { echo "  FAIL: linux script"; return 1; }
+  render "$INSTALL_PS" "$WIN" > "$TMP/i_win.ps1" && pwsh_parses "$TMP/i_win.ps1" || { echo "  FAIL: windows script"; return 1; }
+  # Review Focus 5: every package manager fails -> script reports and exits 0
+  mkdir -p "$fb" "$h"
+  printf '#!/bin/sh\nexec "$@"\n' > "$fb/sudo"
+  printf '#!/bin/sh\nexit 1\n' > "$fb/apt-get"; printf '#!/bin/sh\nexit 1\n' > "$fb/curl"
+  printf '#!/bin/sh\necho chsh-called >&2\nexit 0\n' > "$fb/chsh"; chmod +x "$fb"/*
+  out="$(env -i HOME="$h" SHELL=/bin/zsh PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)" || { echo "  FAIL: linux script exited non-zero: $out"; return 1; }
+  assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install' && assert_contains "$out" 'oh-my-posh' || return 1
+  assert_not_contains "$out" 'chsh-called' || return 1           # already zsh -> no chsh
+  out="$(env -i HOME="$h" SHELL=/bin/bash PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)"
+  assert_contains "$out" 'chsh-called' || return 1               # bash -> chsh to zsh
+  render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win2.ps1"
+  out="$(env -i HOME="$h" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win2.ps1" 2>&1)" || { echo "  FAIL: windows script exited non-zero: $out"; return 1; }
+  assert_contains "$out" 'Failed:.*winget' || return 1
+  # re-runs when the package list changes
+  local h1 h2
+  h1="$(render "$INSTALL_SH" "$MAC" | grep 'packages hash')"
+  h2="$(render "$INSTALL_SH" '{"os":"darwin","packages":{"brew":["only-this"]}}' | grep 'packages hash')"
+  [ -n "$h1" ] && [ "$h1" != "$h2" ] || { echo "  FAIL: hash does not track package list"; return 1; }
+}
+
+test_backup_scripts() {
+  local h="$TMP/bkhome"; mkdir -p "$h"; echo "old zshrc" > "$h/.zshrc"; echo "[user]" > "$h/.gitconfig"
+  render "$BACKUP_SH" "$MAC" > "$TMP/b.sh" && bash -n "$TMP/b.sh" || { echo "  FAIL: sh render"; return 1; }
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/b.sh" >/dev/null || { echo "  FAIL: sh run"; return 1; }
+  [ "$(cat "$h"/.dotfiles-backup/*/.zshrc)" = "old zshrc" ] && [ -f "$(echo "$h"/.dotfiles-backup/*/.gitconfig)" ] || { echo "  FAIL: sh backup missing"; return 1; }
+  [ ! -e "$(echo "$h"/.dotfiles-backup/*)/.tmux.conf" ] || { echo "  FAIL: backed up a file that didn't exist"; return 1; }
+  render "$BACKUP_PS" "$WIN" > "$TMP/b.ps1" && pwsh_parses "$TMP/b.ps1" || { echo "  FAIL: ps1 render"; return 1; }
+  local h2="$TMP/bkhome2"; mkdir -p "$h2"; echo "[user]" > "$h2/.gitconfig"
+  env -i HOME="$h2" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/b.ps1" >/dev/null || { echo "  FAIL: ps1 run"; return 1; }
+  ls "$h2"/.dotfiles-backup/*/.gitconfig >/dev/null 2>&1 || { echo "  FAIL: ps1 backup missing"; return 1; }
+}
+
+# managed_for <platform-json> — what chezmoi would actually manage on that platform (one target per line).
+managed_for() {
+  chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml --destination "$TMP/nohome" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$1" '$a*$b')" managed --include all | grep -v '^\.oh-my-zsh/'
+}
+
+test_managed_per_os() {
+  local m w l
+  m="$(managed_for "$MAC")"; w="$(managed_for "$WIN")"; l="$(managed_for "$WSL")"
+  for x in '^00-backup\.sh$' '^10-install-packages\.sh$' '^\.zshrc$' '^\.zprofile$' '^\.tmux\.conf$' '^\.oh-my-zsh$'; do
+    assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_not_contains "$w" "$x" || return 1
+  done
+  for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^\.config/powershell/profile\.ps1$'; do
+    assert_contains "$w" "$x" && assert_not_contains "$m" "$x" && assert_not_contains "$l" "$x" || return 1
+  done
+  for x in '^\.gitconfig$' '^\.config/oh-my-posh/theme\.omp\.json$' '^\.config/git/ignore$'; do
+    assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_contains "$w" "$x" || return 1
+  done
 }
 
 # --- runner ---

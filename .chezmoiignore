@@ -15,12 +15,18 @@ README.md
 .config/gh
 .config/gh/**
 
-# Per-OS exclusions
+# Per-OS exclusions. Scripts are matched by target name (source name minus run_*_ prefixes and .tmpl).
 {{- if eq .os "windows" }}
+.zshrc
+.zprofile
 .tmux.conf
-{{- end }}
-{{- if ne .os "windows" }}
+.oh-my-zsh
+00-backup.sh
+10-install-packages.sh
+{{- else }}
 .config/powershell
 .config/powershell/**
-run_onchange_after_20-powershell-profile-stub.ps1
+00-backup.ps1
+10-install-packages.ps1
+20-powershell-profile-stub.ps1
 {{- end }}

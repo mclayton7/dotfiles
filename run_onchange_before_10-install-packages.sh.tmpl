@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. Installs core tools (macOS: Homebrew, Linux/WSL: apt + official installers).
+# Best-effort: a failure is reported at the end and never aborts `chezmoi apply`.
+# packages hash: {{ .packages | toJson | sha256sum }}
+set -u
+failed=()
+note() { echo "[install] $*"; }
+{{- if eq .os "darwin" }}
+
+if ! command -v brew >/dev/null 2>&1; then
+  failed+=("homebrew not installed (see https://brew.sh)")
+else
+  brewfile="$(mktemp)"
+  cat > "$brewfile" <<'BREWFILE'
+{{- range .packages.brew }}
+brew {{ . | quote }}
+{{- end }}
+{{- range .packages.casks }}
+cask {{ . | quote }}
+{{- end }}
+BREWFILE
+  note "brew bundle"
+  brew bundle --file="$brewfile" --no-upgrade || failed+=("brew bundle")
+  rm -f "$brewfile"
+fi
+{{- else }}
+
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
+
+if command -v apt-get >/dev/null 2>&1; then
+  note "apt-get update"
+  sudo apt-get update -qq || failed+=("apt-get update")
+  for pkg in {{ .packages.apt | join " " }}; do
+    dpkg -s "$pkg" >/dev/null 2>&1 && continue
+    note "apt-get install $pkg"
+    sudo apt-get install -y -qq "$pkg" || failed+=("apt-get install $pkg")
+  done
+else
+  failed+=("apt-get not found (only Debian/Ubuntu are automated)")
+fi
+
+# Debian names fd and bat differently
+command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1 && ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
+command -v batcat >/dev/null 2>&1 && ! command -v bat >/dev/null 2>&1 && ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
+
+install_script() {  # install_script <name> <url> [args...]
+  local name="$1" url="$2" f; shift 2
+  command -v "$name" >/dev/null 2>&1 && return 0
+  note "installing $name"
+  f="$(mktemp)"
+  if curl -fsSL "$url" -o "$f" && bash "$f" "$@"; then :; else failed+=("$name (install script)"); fi
+  rm -f "$f"
+}
+{{- range .packages.script }}
+install_script {{ .name | quote }} {{ .url | quote }}{{ range .args }} {{ . | replace "~" "$HOME" | quote }}{{ end }}
+{{- end }}
+
+# zsh as login shell
+if [ "$(basename "${SHELL:-}")" != "zsh" ] && command -v zsh >/dev/null 2>&1; then
+  note "setting login shell to zsh (asks for your password)"
+  chsh -s "$(command -v zsh)" || failed+=("chsh to zsh")
+fi
+{{- end }}
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "[install] Failed: ${failed[*]}"
+  echo "[install] Everything else was installed. Fix the items above and run 'chezmoi apply' again."
+else
+  echo "[install] All packages present."
+fi
+exit 0
