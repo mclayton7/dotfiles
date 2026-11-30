@@ -1,0 +1,32 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.gitconfig`.
+# Machine-specific settings go in ~/.gitconfig.local (included last, so it wins).
+[user]
+	name = {{ .name }}
+	email = {{ .email }}
+[init]
+	defaultBranch = main
+[push]
+	autoSetupRemote = true
+[filter "lfs"]
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+[core]
+{{- if eq .os "windows" }}
+	autocrlf = true
+{{- else }}
+	autocrlf = input
+{{- end }}
+{{- if eq .os "darwin" }}
+[credential]
+	helper = osxkeychain
+{{- else if eq .os "windows" }}
+[credential]
+	helper = manager
+{{- else if .wsl }}
+[credential]
+	helper = /mnt/c/Program\\ Files/Git/mingw64/bin/git-credential-manager.exe
+{{- end }}
+[include]
+	path = ~/.gitconfig.local

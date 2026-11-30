@@ -47,6 +47,32 @@ test_ignore() {
   assert_not_contains "$out" '^(docs|tests|hooks|README\.md|\.superpowers)'
 }
 
+# gitcfg <platform-json> <key> — render dot_gitconfig.tmpl for a platform and read one key.
+gitcfg() { render dot_gitconfig.tmpl "$1" > "$TMP/gitconfig" && git config -f "$TMP/gitconfig" --get "$2"; }
+
+test_gitconfig() {
+  local p
+  for p in "$MAC" "$LINUX" "$WSL" "$WIN"; do
+    render dot_gitconfig.tmpl "$p" > "$TMP/gitconfig" || { echo "  FAIL: render $p"; return 1; }
+    git config -f "$TMP/gitconfig" --list >/dev/null || { echo "  FAIL: unparseable for $p"; return 1; }
+    [ "$(gitcfg "$p" user.email)" = "t@example.com" ] || { echo "  FAIL: email $p"; return 1; }
+    [ "$(gitcfg "$p" user.name)" = "Test User" ] || { echo "  FAIL: name $p"; return 1; }
+    [ "$(gitcfg "$p" init.defaultBranch)" = "main" ] || { echo "  FAIL: defaultBranch $p"; return 1; }
+    [ "$(gitcfg "$p" push.autoSetupRemote)" = "true" ] || { echo "  FAIL: autoSetupRemote $p"; return 1; }
+    [ "$(gitcfg "$p" filter.lfs.required)" = "true" ] || { echo "  FAIL: lfs $p"; return 1; }
+    [ "$(gitcfg "$p" include.path)" = "~/.gitconfig.local" ] || { echo "  FAIL: include $p"; return 1; }
+  done
+  [ "$(gitcfg "$MAC" core.autocrlf)" = "input" ] && [ "$(gitcfg "$LINUX" core.autocrlf)" = "input" ] &&
+  [ "$(gitcfg "$WSL" core.autocrlf)" = "input" ] && [ "$(gitcfg "$WIN" core.autocrlf)" = "true" ] || { echo "  FAIL: autocrlf"; return 1; }
+  [ "$(gitcfg "$MAC" credential.helper)" = "osxkeychain" ] || { echo "  FAIL: mac helper"; return 1; }
+  [ "$(gitcfg "$WIN" credential.helper)" = "manager" ] || { echo "  FAIL: win helper"; return 1; }
+  [ "$(gitcfg "$WSL" credential.helper)" = "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe" ] || { echo "  FAIL: wsl helper: $(gitcfg "$WSL" credential.helper)"; return 1; }
+  [ -z "$(gitcfg "$LINUX" credential.helper)" ] || { echo "  FAIL: linux helper set"; return 1; }
+  [ "$(gitcfg '{"os":"darwin","work":true,"email":"w@x"}' user.email)" = "w@x" ] || { echo "  FAIL: work email"; return 1; }
+  # local overrides win: include must be the last section
+  [ "$(render dot_gitconfig.tmpl "$MAC" | grep -E '^\[' | tail -1)" = "[include]" ] || { echo "  FAIL: include not last"; return 1; }
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"
