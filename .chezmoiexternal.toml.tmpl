@@ -1,0 +1,11 @@
+{{- if ne .os "windows" }}
+# oh-my-zsh: cloned if missing, pulled weekly. git-repo (not archive) so an existing clone keeps working.
+[".oh-my-zsh"]
+    type = "git-repo"
+    url = "https://github.com/ohmyzsh/ohmyzsh.git"
+    refreshPeriod = "168h"
+    [".oh-my-zsh".clone]
+        args = ["--depth", "1"]
+    [".oh-my-zsh".pull]
+        args = ["--ff-only"]
+{{- end }}

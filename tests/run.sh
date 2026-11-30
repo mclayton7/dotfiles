@@ -90,6 +90,34 @@ test_aliases() {
   [ "$(pwsh -NoProfile -Command ". $TMP/a.ps1; (Get-Command ggds).Definition.Trim()")" = "git diff --staged @args" ] || { echo "  FAIL: ps ggds"; return 1; }
 }
 
+test_zshrc() {
+  local p out mac lin wsl
+  for p in "$MAC" "$LINUX" "$WSL"; do
+    out="$(render dot_zshrc.tmpl "$p")" || { echo "  FAIL: render $p"; return 1; }
+    printf '%s\n' "$out" > "$TMP/zshrc"; zsh -n "$TMP/zshrc" || { echo "  FAIL: syntax $p"; return 1; }
+    assert_contains "$out" 'oh-my-posh init zsh --config' && assert_contains "$out" 'zoxide init zsh' &&
+    assert_contains "$out" 'fzf --zsh' && assert_contains "$out" '\.zshrc\.local' &&
+    assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'starship' || return 1
+  done
+  mac="$(render dot_zshrc.tmpl "$MAC")"; lin="$(render dot_zshrc.tmpl "$LINUX")"; wsl="$(render dot_zshrc.tmpl "$WSL")"
+  for pat in '\.rd/bin' 'iterm2_shell_integration' 'docker/completions' '\.dotnet/tools'; do
+    assert_contains "$mac" "$pat" && assert_not_contains "$lin" "$pat" && assert_not_contains "$wsl" "$pat" || return 1
+  done
+  assert_contains "$wsl" 'clip\.exe' && assert_not_contains "$lin" 'clip\.exe' && assert_not_contains "$mac" 'clip\.exe' || return 1
+  # zprofile
+  out="$(render dot_zprofile.tmpl "$MAC")"; assert_contains "$out" '/opt/homebrew/bin/brew' || return 1
+  out="$(render dot_zprofile.tmpl "$LINUX")"; assert_contains "$out" 'linuxbrew' && assert_not_contains "$out" '/opt/homebrew' || return 1
+  # Review Focus 1: no tools installed -> shell still starts cleanly
+  local h="$TMP/barehome"; mkdir -p "$h"
+  printf "%s\n" "$mac" > "$h/.zshrc"   # no .zprofile: it would put Homebrew tools back on PATH
+  out="$(env -i HOME="$h" PATH=/usr/bin:/bin ZDOTDIR="$h" TERM=xterm zsh -il -c 'echo ok' 2>&1)"
+  [ "$out" = "ok" ] || { echo "  FAIL: bare shell output: $out"; return 1; }
+  # oh-my-zsh external: unix only, git-repo
+  out="$(render .chezmoiexternal.toml.tmpl "$MAC")"; assert_contains "$out" '\.oh-my-zsh' && assert_contains "$out" 'git-repo' || return 1
+  out="$(render .chezmoiexternal.toml.tmpl "$WIN")"; assert_not_contains "$out" 'oh-my-zsh' || return 1
+  jq -e . "$REPO/dot_config/oh-my-posh/theme.omp.json" >/dev/null || { echo "  FAIL: theme json"; return 1; }
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"
