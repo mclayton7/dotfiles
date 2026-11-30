@@ -2,7 +2,7 @@
 packages:
   brew:   [git, git-lfs, gh, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, starship, powershell]
   casks:  [font-meslo-lg-nerd-font]
-  apt:    [git, git-lfs, zsh, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip]
+  apt:    [git, git-lfs, gh, zsh, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip]
   script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin
     - { name: starship,   url: "https://starship.rs/install.sh", args: ["-y", "-b", "~/.local/bin"] }
     - { name: zoxide,     url: "https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh", args: [] }

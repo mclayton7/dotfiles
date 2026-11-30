@@ -49,9 +49,25 @@ export _ZO_EXCLUDE_DIRS='/mnt/*'             # don't remember slow Windows-drive
 has zoxide && eval "$(zoxide init zsh)"
 
 # --- nvm (Node version manager), if installed ---
+# Loading nvm.sh costs ~1.4s, so put the default Node on PATH directly (node, npm and
+# global npm tools work at once) and load nvm itself the first time `nvm` is run.
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && source "$NVM_DIR/nvm.sh"
-[ -s "$NVM_DIR/bash_completion" ] && source "$NVM_DIR/bash_completion"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  () {
+    local alias_ver versions
+    alias_ver="$(cat "$NVM_DIR/alias/default" 2>/dev/null)"
+    # default alias like "24" or "v24.1": newest matching version; "lts/*", "node" etc.: newest installed
+    [[ "$alias_ver" == (v|)[0-9]* ]] && versions=("$NVM_DIR"/versions/node/v${alias_ver#v}*(N/nOn))
+    (( ${#versions} )) || versions=("$NVM_DIR"/versions/node/v*(N/nOn))
+    (( ${#versions} )) && export PATH="${versions[1]}/bin:$PATH"
+  }
+  nvm() {
+    unfunction nvm
+    source "$NVM_DIR/nvm.sh"
+    [ -s "$NVM_DIR/bash_completion" ] && source "$NVM_DIR/bash_completion"
+    nvm "$@"
+  }
+fi
 
 # --- prompt (config: ~/.config/starship.toml) ---
 has starship && eval "$(starship init zsh)"

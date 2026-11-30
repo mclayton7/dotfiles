@@ -155,6 +155,24 @@ tmux_loads() {
   return $rc
 }
 
+# nvm is lazy-loaded: default Node goes on PATH at startup, nvm.sh is sourced on first `nvm`
+test_nvm_lazy() {
+  local h="$TMP/nvmhome" out v
+  mkdir -p "$h/.nvm/alias"
+  for v in v18.1.0 v20.2.0 v20.10.0; do mkdir -p "$h/.nvm/versions/node/$v/bin"; done
+  echo 'nvm() { echo "real nvm $*"; }' > "$h/.nvm/nvm.sh"
+  render dot_zshrc.tmpl "$LINUX" > "$h/.zshrc" || { echo "  FAIL: render"; return 1; }
+  nvm_path() { echo "$1" > "$h/.nvm/alias/default"; env -i HOME="$h" PATH=/usr/bin:/bin zsh -fc "source $h/.zshrc; echo \$PATH | cut -d: -f1; nvm use 20; type nvm | head -1" 2>/dev/null; }
+  out="$(nvm_path 18)";     assert_contains "$out" '^.*/v18\.1\.0/bin$' || return 1
+  out="$(nvm_path v20)";    assert_contains "$out" '^.*/v20\.10\.0/bin$' || return 1   # numeric, not string, sort
+  out="$(nvm_path 'lts/*')"; assert_contains "$out" '^.*/v20\.10\.0/bin$' || return 1
+  out="$(nvm_path 99)";     assert_contains "$out" '^.*/v20\.10\.0/bin$' || return 1   # unknown alias -> newest
+  assert_contains "$out" '^real nvm use 20$' && assert_contains "$out" 'nvm is a shell function' || return 1
+  # no nvm installed: no nvm function, PATH untouched
+  out="$(env -i HOME="$TMP/nonvm" PATH=/usr/bin:/bin zsh -fc "source $h/.zshrc; whence -w nvm; echo \$PATH" 2>/dev/null)"
+  assert_contains "$out" 'nvm: none' && assert_not_contains "$out" 'versions/node'
+}
+
 test_tmux() {
   local p out
   printf 'set -g not-a-real-option on\n' > "$TMP/bad.conf"
@@ -227,7 +245,7 @@ test_install_scripts() {
   printf '#!/bin/sh\nexit 1\n' > "$fb/apt-get"; printf '#!/bin/sh\nexit 1\n' > "$fb/curl"
   printf '#!/bin/sh\necho chsh-called >&2\nexit 0\n' > "$fb/chsh"; chmod +x "$fb"/*
   out="$(env -i HOME="$h" SHELL=/bin/zsh PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)" || { echo "  FAIL: linux script exited non-zero: $out"; return 1; }
-  assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install' && assert_contains "$out" 'starship' || return 1
+  assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install gh' && assert_contains "$out" 'starship' || return 1
   assert_not_contains "$out" 'chsh-called' || return 1           # already zsh -> no chsh
   out="$(env -i HOME="$h" SHELL=/bin/bash PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)"
   assert_contains "$out" 'chsh-called' || return 1               # bash -> chsh to zsh
