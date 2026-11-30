@@ -1,0 +1,8 @@
+# Managed by chezmoi — global gitignore (git reads ~/.config/git/ignore by default).
+**/.claude/settings.local.json
+.codegraph/
+{{- if .work }}
+# Work machines: keep personal AI-assistant files out of company repos
+CLAUDE.md
+.claude/
+{{- end }}

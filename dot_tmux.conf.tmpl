@@ -3,6 +3,10 @@
 # Mouse: click to select panes/windows, drag to resize, scroll to enter copy mode
 set -g mouse on
 
+# Pass focus events and modified keys (e.g. Shift+Enter) through to programs inside tmux
+set -s focus-events on
+set -s extended-keys on
+
 # Clipboard: let tmux set the terminal clipboard, and `y` in copy mode copies to the system clipboard
 set -g set-clipboard on
 setw -g mode-keys vi

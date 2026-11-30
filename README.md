@@ -2,14 +2,14 @@
 
 My shell, prompt, git and tmux config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
-- **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, oh-my-posh.
-- **PowerShell 7** (Windows): oh-my-posh, zoxide, PSFzf, same aliases.
-- **Shared everywhere:** one oh-my-posh theme, one alias list, one git config with per-OS settings.
+- **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship; optional tmux autostart.
+- **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
+- **Shared everywhere:** one starship prompt (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
 
 ## Set up a new machine
 
-The repo is private, so sign in to GitHub first. On first `init`, chezmoi asks for your name, whether this is a work machine, and the matching email. Answers stay in the machine's local `~/.config/chezmoi/chezmoi.toml`.
+The repo is private, so sign in to GitHub first. On first `init`, chezmoi asks for your name, whether this is a work machine, the matching email, and (macOS/Linux only) whether every new shell should start or attach a tmux session called `default` (skipped in VS Code terminals). Answers stay in the machine's local `~/.config/chezmoi/chezmoi.toml`.
 
 ### macOS
 
@@ -55,7 +55,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 ### What `apply` does the first time
 
 1. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
-2. Installs the core tools: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on.
+2. Installs the core tools, including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on.
 3. Writes the config files.
 
 ### Work machines
@@ -88,9 +88,9 @@ Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, 
 
 ## Repo layout
 
-- `dot_*`, `dot_config/`: config files (`.tmpl` = rendered per machine)
+- `dot_*`, `private_dot_config/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
 - `run_*`: backup, install, and PowerShell-profile scripts
-- `tests/run.sh`: renders every platform's config on one machine and checks it (needs `jq`, `zsh`, `tmux`, `pwsh`)
+- `tests/run.sh`: renders every platform's config on one machine and checks it (needs `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
 - `docs/`: design and build plan
