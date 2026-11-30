@@ -19,3 +19,8 @@ README.md
 {{- if eq .os "windows" }}
 .tmux.conf
 {{- end }}
+{{- if ne .os "windows" }}
+.config/powershell
+.config/powershell/**
+run_onchange_after_20-powershell-profile-stub.ps1
+{{- end }}

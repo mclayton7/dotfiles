@@ -23,3 +23,8 @@
     # Templates branch on these instead of .chezmoi.os so tests can render any platform.
     os = {{ .chezmoi.os | quote }}
     wsl = {{ $wsl }}
+
+# Run .ps1 scripts with PowerShell 7, not Windows PowerShell 5.1 (different $PROFILE and module paths).
+[interpreters.ps1]
+    command = "pwsh"
+    args = ["-NoLogo", "-NoProfile"]

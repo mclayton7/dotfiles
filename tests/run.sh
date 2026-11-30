@@ -13,6 +13,8 @@ test_config_data() {
   assert_contains "$out" 'work = true' &&
   assert_contains "$out" 'os = "darwin"' &&
   assert_contains "$out" 'wsl = false' || return 1
+  # .ps1 scripts must run under PowerShell 7 (pwsh), not Windows PowerShell 5.1
+  assert_contains "$out" '^\[interpreters\.ps1\]' && assert_contains "$out" 'command = "pwsh"' || return 1
   out="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --init \
     --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=false" \
     < "$REPO/.chezmoi.toml.tmpl")"
@@ -141,6 +143,49 @@ test_tmux() {
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
   assert_contains "$(render .chezmoiignore "$WIN")" '^\.tmux\.conf$' &&
   assert_not_contains "$(render .chezmoiignore "$MAC")" '^\.tmux\.conf$'
+}
+
+PS_PROFILE="dot_config/powershell/profile.ps1.tmpl"
+PS_STUB="run_onchange_after_20-powershell-profile-stub.ps1.tmpl"
+
+test_pwsh_profile() {
+  local out
+  out="$(render "$PS_PROFILE" "$WIN")" || { echo "  FAIL: render"; return 1; }
+  printf '%s\n' "$out" > "$TMP/profile.ps1"
+  pwsh_parses "$TMP/profile.ps1" || { echo "  FAIL: parse"; return 1; }
+  assert_contains "$out" 'oh-my-posh init pwsh --config' && assert_contains "$out" 'theme\.omp\.json' &&
+  assert_contains "$out" 'zoxide init powershell' && assert_contains "$out" "PSReadlineChordReverseHistory 'Ctrl\+r'" &&
+  assert_contains "$out" "PSReadlineChordProvider 'Ctrl\+t'" && assert_contains "$out" 'local\.ps1' &&
+  assert_contains "$out" 'function ggs \{ git status @args \}' || return 1
+  # Review Focus 4: identical on work and personal machines (OneDrive syncs this file)
+  render "$PS_PROFILE" '{"os":"windows","work":true,"email":"w@x","name":"W"}' > "$TMP/p_work.ps1"
+  render "$PS_PROFILE" '{"os":"windows","work":false,"email":"p@x","name":"P"}' > "$TMP/p_home.ps1"
+  cmp -s "$TMP/p_work.ps1" "$TMP/p_home.ps1" || { echo "  FAIL: work/personal profiles differ"; return 1; }
+  # Review Focus 1: loads with no tools installed and prints nothing to stderr
+  out="$(env -i HOME="$TMP/pshome" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -Command ". '$TMP/profile.ps1'" 2>&1)"
+  [ -z "$out" ] || { echo "  FAIL: bare profile output: $out"; return 1; }
+  # only applied on Windows
+  assert_not_contains "$(render .chezmoiignore "$WIN")" '^\.config/powershell' &&
+  assert_contains "$(render .chezmoiignore "$MAC")" '^\.config/powershell' || return 1
+  assert_not_contains "$(render .chezmoiignore "$WIN")" "^${PS_STUB%.tmpl}$" &&
+  assert_contains "$(render .chezmoiignore "$MAC")" "^${PS_STUB%.tmpl}$"
+}
+
+# The stub at $PROFILE (OneDrive-redirected Documents on Windows) only dot-sources the real profile.
+test_pwsh_stub() {
+  local h="$TMP/stubhome" pwsh prof
+  pwsh="$(command -v pwsh)"; mkdir -p "$h"
+  render "$PS_STUB" "$WIN" > "$TMP/stub.ps1" || { echo "  FAIL: render"; return 1; }
+  pwsh_parses "$TMP/stub.ps1" || { echo "  FAIL: parse"; return 1; }
+  prof="$(env HOME="$h" "$pwsh" -NoProfile -Command '$PROFILE')"
+  mkdir -p "$(dirname "$prof")"; echo 'Write-Host old' > "$prof"
+  env HOME="$h" "$pwsh" -NoProfile -NonInteractive -File "$TMP/stub.ps1" >/dev/null || { echo "  FAIL: stub script errored"; return 1; }
+  assert_contains "$(cat "$prof")" '\.config/powershell/profile\.ps1' &&
+  assert_not_contains "$(cat "$prof")" 'Write-Host old' || return 1
+  ls "$h"/.dotfiles-backup/*/Microsoft.PowerShell_profile.ps1 >/dev/null 2>&1 || { echo "  FAIL: old profile not backed up"; return 1; }
+  local before; before="$(cat "$prof")"
+  env HOME="$h" "$pwsh" -NoProfile -NonInteractive -File "$TMP/stub.ps1" >/dev/null
+  [ "$(cat "$prof")" = "$before" ] && [ "$(ls -d "$h"/.dotfiles-backup/* | wc -l | tr -d ' ')" = 1 ] || { echo "  FAIL: second run not a no-op"; return 1; }
 }
 
 # --- runner ---

@@ -1,0 +1,36 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.config/powershell/profile.ps1`.
+# Loaded by a one-line stub at $PROFILE (written by run_onchange_after_20-powershell-profile-stub.ps1).
+# Keep it identical on every Windows machine (no work/personal branches).
+# Machine-specific setup goes in ~/.config/powershell/local.ps1 (dot-sourced last).
+# Every tool below is guarded, so a fresh machine without it still starts cleanly.
+
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+function Test-Command($Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
+
+# --- prompt ---
+if (Test-Command oh-my-posh) {
+    oh-my-posh init pwsh --config "$HOME/.config/oh-my-posh/theme.omp.json" | Invoke-Expression
+}
+
+# --- zoxide: z <dir>, zi to pick ---
+if (Test-Command zoxide) {
+    Invoke-Expression (& { (zoxide init powershell | Out-String) })
+}
+
+# --- history predictions ---
+if (Get-Module -ListAvailable PSReadLine) {
+    Set-PSReadLineOption -PredictionSource History -ErrorAction SilentlyContinue
+}
+
+# --- fzf: Ctrl+R history, Ctrl+T files (same keys as zsh) ---
+if ((Test-Command fzf) -and (Get-Module -ListAvailable PSFzf)) {
+    Import-Module PSFzf
+    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+}
+
+# --- shared aliases (.chezmoidata/aliases.yaml) ---
+{{- template "aliases.ps1" . }}
+
+$localProfile = Join-Path $HOME ".config/powershell/local.ps1"
+if (Test-Path $localProfile) { . $localProfile }
