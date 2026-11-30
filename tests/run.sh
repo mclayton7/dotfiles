@@ -118,6 +118,31 @@ test_zshrc() {
   jq -e . "$REPO/dot_config/oh-my-posh/theme.omp.json" >/dev/null || { echo "  FAIL: theme json"; return 1; }
 }
 
+# tmux_loads <file> — exit 0 if tmux sources the file without errors (isolated server).
+tmux_loads() {
+  local sock="chezmoi-test-$$" rc
+  tmux -L "$sock" -f /dev/null new-session -d \; source-file "$1" >/dev/null 2>&1; rc=$?
+  tmux -L "$sock" kill-server >/dev/null 2>&1
+  return $rc
+}
+
+test_tmux() {
+  local p out
+  printf 'set -g not-a-real-option on\n' > "$TMP/bad.conf"
+  tmux_loads "$TMP/bad.conf" && { echo "  FAIL: tmux_loads accepts a bad config"; return 1; }
+  for p in "$MAC" "$LINUX" "$WSL"; do
+    out="$(render dot_tmux.conf.tmpl "$p")" || { echo "  FAIL: render $p"; return 1; }
+    printf '%s\n' "$out" > "$TMP/tmux.conf"
+    tmux_loads "$TMP/tmux.conf" || { echo "  FAIL: tmux rejects config for $p"; return 1; }
+    assert_contains "$out" 'set -g mouse on' || return 1
+  done
+  assert_contains "$(render dot_tmux.conf.tmpl "$MAC")" 'pbcopy' &&
+  assert_contains "$(render dot_tmux.conf.tmpl "$WSL")" 'clip\.exe' &&
+  assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
+  assert_contains "$(render .chezmoiignore "$WIN")" '^\.tmux\.conf$' &&
+  assert_not_contains "$(render .chezmoiignore "$MAC")" '^\.tmux\.conf$'
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"

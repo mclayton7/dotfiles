@@ -1,0 +1,15 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.tmux.conf`.
+
+# Mouse: click to select panes/windows, drag to resize, scroll to enter copy mode
+set -g mouse on
+
+# Clipboard: let tmux set the terminal clipboard, and `y` in copy mode copies to the system clipboard
+set -g set-clipboard on
+setw -g mode-keys vi
+{{- if eq .os "darwin" }}
+bind -T copy-mode-vi y send -X copy-pipe-and-cancel 'pbcopy'
+{{- else if .wsl }}
+bind -T copy-mode-vi y send -X copy-pipe-and-cancel 'clip.exe'
+{{- else }}
+if-shell 'command -v xclip >/dev/null 2>&1' "bind -T copy-mode-vi y send -X copy-pipe-and-cancel 'xclip -selection clipboard'"
+{{- end }}
