@@ -34,3 +34,10 @@ pwsh_parses() {
     [System.Management.Automation.Language.Parser]::ParseFile('$1', [ref]\$null, [ref]\$e) | Out-Null
     if (\$e.Count) { \$e | ForEach-Object { Write-Output \$_.Message }; exit 1 }"
 }
+
+# render_str <template-text> [override-json] — render an inline template (e.g. to include a partial).
+render_str() {
+  local override="${2:-{\}}" data
+  data="$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$override" '$a * $b')"
+  chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --override-data "$data" "$1"
+}

@@ -73,6 +73,23 @@ test_gitconfig() {
   [ "$(render dot_gitconfig.tmpl "$MAC" | grep -E '^\[' | tail -1)" = "[include]" ] || { echo "  FAIL: include not last"; return 1; }
 }
 
+test_aliases() {
+  local z ps
+  z="$(render_str '{{ template "aliases.zsh" . }}' "$MAC")" || { echo "  FAIL: zsh render"; return 1; }
+  assert_contains "$z" "^alias ggs='git status'$" &&
+  assert_contains "$z" "^alias \.\.='cd \.\.'$" &&
+  assert_contains "$z" "^alias ggroot='cd \"\\\$\(git rev-parse --show-toplevel\)\"'$" &&
+  assert_contains "$z" "^alias ll='ls -la'$" || return 1
+  printf '%s\n' "$z" > "$TMP/a.zsh"; zsh -n "$TMP/a.zsh" || { echo "  FAIL: zsh syntax"; return 1; }
+  [ "$(zsh -fc "source $TMP/a.zsh; alias ggds")" = "ggds='git diff --staged'" ] || { echo "  FAIL: zsh alias ggds"; return 1; }
+  ps="$(render_str '{{ template "aliases.ps1" . }}' "$WIN")" || { echo "  FAIL: ps render"; return 1; }
+  assert_contains "$ps" '^function ggs \{ git status @args \}$' &&
+  assert_contains "$ps" '^function ggroot \{ Push-Location \(git rev-parse --show-toplevel\) \}$' &&
+  assert_not_contains "$ps" 'function ll ' || return 1
+  printf '%s\n' "$ps" > "$TMP/a.ps1"; pwsh_parses "$TMP/a.ps1" || { echo "  FAIL: ps parse"; return 1; }
+  [ "$(pwsh -NoProfile -Command ". $TMP/a.ps1; (Get-Command ggds).Definition.Trim()")" = "git diff --staged @args" ] || { echo "  FAIL: ps ggds"; return 1; }
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"

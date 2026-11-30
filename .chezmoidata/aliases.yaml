@@ -1,0 +1,29 @@
+# Shared shell aliases, rendered into zsh (.zshrc) and PowerShell (profile).
+#   cmd:  same command in both shells (PowerShell passes extra args via @args)
+#   zsh / pwsh: shell-specific body; omit one to skip that shell
+aliases:
+  # directory navigation
+  - { name: "..",    zsh: "cd ..",                pwsh: "Set-Location .." }
+  - { name: "...",   zsh: "cd ../..",             pwsh: "Set-Location ../.." }
+  - { name: "....",  zsh: "cd ../../..",          pwsh: "Set-Location ../../.." }
+  - { name: ".....", zsh: "cd ../../../..",       pwsh: "Set-Location ../../../.." }
+  - { name: home,    zsh: "cd ~",                 pwsh: "Set-Location $HOME" }
+  - { name: ll,      zsh: "ls -la" }
+  # git
+  - { name: ggs,   cmd: "git status" }
+  - { name: gga,   cmd: "git add" }
+  - { name: ggai,  cmd: "git add --interactive" }
+  - { name: ggaa,  cmd: "git add --all" }
+  - { name: ggc,   cmd: "git commit" }
+  - { name: ggcm,  cmd: "git commit -m" }
+  - { name: ggca,  cmd: "git commit --amend" }
+  - { name: ggcaa, cmd: "git commit --amend --no-edit" }
+  - { name: ggp,   cmd: "git push" }
+  - { name: ggpf,  cmd: "git push --force-with-lease" }
+  - { name: ggu,   cmd: "git pull --ff-only" }
+  - { name: ggd,   cmd: "git diff" }
+  - { name: ggds,  cmd: "git diff --staged" }
+  - { name: ggl,   cmd: "git log --graph --color --all --decorate --format=\"%C(auto)%d %s\"" }
+  - { name: ggll,  cmd: "git log --graph --color --all --decorate --format=\"%C(auto)%h %d %s %Cblue %ar %an\"" }
+  - { name: ggx,   cmd: "git show -s --format=\"%Cgreen%h %Cblue%an %Cred%cr%Creset%n%s\"" }
+  - { name: ggroot, zsh: "cd \"$(git rev-parse --show-toplevel)\"", pwsh: "Push-Location (git rev-parse --show-toplevel)" }
