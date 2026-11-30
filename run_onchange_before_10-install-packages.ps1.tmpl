@@ -22,10 +22,17 @@ foreach ($m in @({{ range $i, $p := .packages.psgallery }}{{ if $i }}, {{ end }}
     catch { $failed += "PSGallery $m" }
 }
 
+# winget installs don't update this process's PATH; reload it so tools installed above are found
+if ($env:OS -eq 'Windows_NT') {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+
 # Nerd Font for oh-my-posh glyphs (set it in Windows Terminal: Settings > Profile > Appearance)
 if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
     oh-my-posh font install meslo *> $null
     if ($LASTEXITCODE -ne 0) { $failed += 'Meslo Nerd Font' }
+} else {
+    $failed += 'Meslo Nerd Font (oh-my-posh not found)'
 }
 
 if ($failed.Count) {

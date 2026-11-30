@@ -1,6 +1,6 @@
 # Test helpers. Sourced by tests/run.sh.
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-EMPTY_CFG="$(mktemp -t chezmoi-test).toml"; : > "$EMPTY_CFG"
+EMPTY_CFG="$(mktemp -d)/chezmoi.toml"; : > "$EMPTY_CFG"   # own dir: chezmoi protects its config dir
 DEFAULT_DATA='{"name":"Test User","email":"t@example.com","work":false}'
 MAC='{"os":"darwin","wsl":false}'
 LINUX='{"os":"linux","wsl":false}'

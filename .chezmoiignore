@@ -14,6 +14,15 @@ README.md
 .kube/**
 .config/gh
 .config/gh/**
+.aws
+.aws/**
+.azure
+.azure/**
+.docker/config.json
+.netrc
+.npmrc
+.pypirc
+.git-credentials
 
 # Per-OS exclusions. Scripts are matched by target name (source name minus run_*_ prefixes and .tmpl).
 {{- if eq .os "windows" }}
@@ -23,10 +32,12 @@ README.md
 .oh-my-zsh
 00-backup.sh
 10-install-packages.sh
+30-enable-secrets-hook.sh
 {{- else }}
 .config/powershell
 .config/powershell/**
 00-backup.ps1
 10-install-packages.ps1
 20-powershell-profile-stub.ps1
+30-enable-secrets-hook.ps1
 {{- end }}

@@ -245,6 +245,83 @@ test_managed_per_os() {
   done
 }
 
+# --- final review fixes ---
+test_stub_safe_before_apply() {   # stub synced by OneDrive to a machine without profile.ps1 must not error
+  local h="$TMP/stub2" pwsh prof out; pwsh="$(command -v pwsh)"; mkdir -p "$h"
+  render "$PS_STUB" "$WIN" > "$TMP/stub2.ps1"
+  env HOME="$h" "$pwsh" -NoProfile -NonInteractive -File "$TMP/stub2.ps1" >/dev/null || { echo "  FAIL: stub script"; return 1; }
+  prof="$(env HOME="$h" "$pwsh" -NoProfile -Command '$PROFILE')"
+  out="$(env HOME="$h" "$pwsh" -NoProfile -NonInteractive -Command ". '$prof'" 2>&1)"
+  [ -z "$out" ] || { echo "  FAIL: stub without profile.ps1 printed: $out"; return 1; }
+}
+
+test_stub_empty_profile() {
+  local h="$TMP/stub3" pwsh prof; pwsh="$(command -v pwsh)"; mkdir -p "$h"
+  prof="$(env HOME="$h" "$pwsh" -NoProfile -Command '$PROFILE')"; mkdir -p "$(dirname "$prof")"; : > "$prof"
+  render "$PS_STUB" "$WIN" > "$TMP/stub3.ps1"
+  env HOME="$h" "$pwsh" -NoProfile -NonInteractive -File "$TMP/stub3.ps1" >/dev/null 2>&1 || { echo "  FAIL: stub script crashed on empty \$PROFILE"; return 1; }
+  assert_contains "$(cat "$prof")" 'profile\.ps1'
+}
+
+test_lf_line_endings() {          # Windows autocrlf=true must not turn scripts into CRLF
+  local f
+  for f in hooks/pre-commit dot_zshrc.tmpl tests/run.sh run_once_before_00-backup.sh.tmpl; do
+    [ "$(git -C "$REPO" check-attr eol -- "$f" | awk '{print $NF}')" = "lf" ] || { echo "  FAIL: $f not eol=lf"; return 1; }
+  done
+}
+
+test_font_failure_reported() {    # oh-my-posh missing after winget -> font failure must be reported, not skipped
+  local out
+  render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win3.ps1"
+  out="$(env -i HOME="$TMP" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win3.ps1" 2>&1)"
+  assert_contains "$out" 'Failed:.*Nerd Font'
+}
+
+test_more_secrets_ignored() {     # chezmoi add of other credential files must be refused
+  local src="$TMP/addsrc" h="$TMP/addhome" f
+  git clone -q "$REPO" "$src"; cp "$REPO/.chezmoiignore" "$src/"   # test the working tree, not HEAD
+  git -C "$src" add -A >/dev/null; git -C "$src" -c user.email=t@t -c user.name=t commit -qm wt --no-verify >/dev/null 2>&1
+  mkdir -p "$h/.aws" "$h/.docker" "$h/.azure"
+  for f in .aws/credentials .netrc .docker/config.json .npmrc .azure/accessTokens.json; do echo secret > "$h/$f"; done
+  for f in .aws/credentials .netrc .docker/config.json .npmrc .azure/accessTokens.json; do
+    chezmoi --source "$src" --config "$EMPTY_CFG" --config-format toml --destination "$h" \
+      --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" add "$h/$f" >/dev/null 2>&1
+  done
+  # sanity: a normal file IS added, so the test can tell "ignored" from "add broken"
+  echo ok > "$h/.harmlessrc"
+  chezmoi --source "$src" --config "$EMPTY_CFG" --config-format toml --destination "$h" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" add "$h/.harmlessrc" >/dev/null 2>&1
+  [ -f "$src/dot_harmlessrc" ] || { echo "  FAIL: sanity add of harmless file did not work"; return 1; }
+  rm -f "$src/dot_harmlessrc"
+  [ -z "$(git -C "$src" status --porcelain)" ] || { echo "  FAIL: added: $(git -C "$src" status --porcelain | tr '\n' ' ')"; return 1; }
+}
+
+test_hook_auto_enabled() {        # every machine turns on the secrets hook, not just the Mac
+  local clone="$TMP/hookclone" m w
+  git clone -q "$REPO" "$clone"; cp -R "$REPO"/run_once_after_30-* "$clone/" 2>/dev/null
+  chezmoi --source "$clone" --config "$EMPTY_CFG" --config-format toml execute-template \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" < "$REPO/run_once_after_30-enable-secrets-hook.sh.tmpl" > "$TMP/h.sh" || { echo "  FAIL: render"; return 1; }
+  bash "$TMP/h.sh" >/dev/null && [ "$(git -C "$clone" config core.hooksPath)" = "hooks" ] || { echo "  FAIL: sh did not set hooksPath"; return 1; }
+  git -C "$clone" config --unset core.hooksPath
+  chezmoi --source "$clone" --config "$EMPTY_CFG" --config-format toml execute-template \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$WIN" '$a*$b')" < "$REPO/run_once_after_30-enable-secrets-hook.ps1.tmpl" > "$TMP/h.ps1" || { echo "  FAIL: ps render"; return 1; }
+  "$(command -v pwsh)" -NoProfile -File "$TMP/h.ps1" >/dev/null && [ "$(git -C "$clone" config core.hooksPath)" = "hooks" ] || { echo "  FAIL: ps1 did not set hooksPath"; return 1; }
+  m="$(managed_for "$MAC")"; w="$(managed_for "$WIN")"
+  assert_contains "$m" '^30-enable-secrets-hook\.sh$' && assert_not_contains "$m" '^30-enable-secrets-hook\.ps1$' &&
+  assert_contains "$w" '^30-enable-secrets-hook\.ps1$' && assert_not_contains "$w" '^30-enable-secrets-hook\.sh$'
+}
+
+test_hook_large_file() {          # secret near the top of a >64KB file must still be caught (no SIGPIPE false-negative)
+  local r="$TMP/guard2" i
+  git clone -q "$REPO" "$r"; cp -R "$REPO/hooks" "$r/"; git -C "$r" config core.hooksPath hooks
+  git -C "$r" config user.email t@t; git -C "$r" config user.name t
+  { echo "token = ghp_$(printf 'a%.0s' {1..36})"; for i in $(seq 1 20000); do echo "filler line $i xxxxxxxxxxxxxxxx"; done; } > "$r/dot_big"
+  git -C "$r" add dot_big
+  for i in 1 2 3 4 5; do
+    if git -C "$r" commit -qm big >/dev/null 2>&1; then echo "  FAIL: large file with token committed (try $i)"; return 1; fi
+  done
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"

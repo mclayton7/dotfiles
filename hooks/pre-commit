@@ -6,7 +6,8 @@ bad_content='BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za
 fail=0
 while IFS= read -r -d '' f; do
   if [[ "$f" =~ $bad_paths ]]; then echo "secrets guard: refusing path: $f" >&2; fail=1; continue; fi
-  if git show ":$f" 2>/dev/null | grep -qE "$bad_content"; then
+  # read via process substitution: with pipefail, `git show | grep -q` can SIGPIPE and hide a match
+  if grep -qE "$bad_content" < <(git show ":$f" 2>/dev/null); then
     echo "secrets guard: secret-looking content in: $f" >&2; fail=1
   fi
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)

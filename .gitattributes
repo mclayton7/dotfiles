@@ -1,0 +1,2 @@
+# Keep LF everywhere: Git for Windows defaults to autocrlf=true, and CRLF breaks bash scripts and hooks.
+* text=auto eol=lf
