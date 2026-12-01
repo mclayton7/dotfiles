@@ -22,7 +22,8 @@ if (Test-Command zoxide) {
 
 # --- history predictions ---
 if (Get-Module -ListAvailable PSReadLine) {
-    Set-PSReadLineOption -PredictionSource History -ErrorAction SilentlyContinue
+    # throws when output is redirected (scripts, CI); -ErrorAction doesn't catch it
+    try { Set-PSReadLineOption -PredictionSource History -ErrorAction Stop } catch { }
 }
 
 # --- fzf: Ctrl+R history, Ctrl+T files (same keys as zsh) ---

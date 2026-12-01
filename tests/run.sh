@@ -278,7 +278,7 @@ test_install_scripts() {
   # Review Focus 5: every package manager fails -> script reports and exits 0
   mkdir -p "$fb" "$h"
   printf '#!/bin/sh\nexec "$@"\n' > "$fb/sudo"
-  printf '#!/bin/sh\nexit 1\n' > "$fb/apt-get"; printf '#!/bin/sh\nexit 1\n' > "$fb/curl"
+  printf '#!/bin/sh\nexit 1\n' > "$fb/apt-get"; printf '#!/bin/sh\nexit 1\n' > "$fb/dpkg"; printf '#!/bin/sh\nexit 1\n' > "$fb/curl"
   printf '#!/bin/sh\necho chsh-called >&2\nexit 0\n' > "$fb/chsh"; chmod +x "$fb"/*
   out="$(env -i HOME="$h" SHELL=/bin/zsh PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)" || { echo "  FAIL: linux script exited non-zero: $out"; return 1; }
   assert_contains "$out" 'Failed:' && assert_contains "$out" 'apt-get install gh' && assert_contains "$out" 'starship' || return 1
@@ -418,6 +418,8 @@ test_ssh_config() {
   out="$(render private_dot_ssh/private_config.tmpl "$MAC")"
   [ "$(grep -v '^#' <<<"$out" | grep -v '^$' | head -1)" = "Include config.local" ] || { echo "  FAIL: Include not first"; return 1; }
   assert_contains "$out" 'UseKeychain yes' && assert_not_contains "$(render private_dot_ssh/private_config.tmpl "$LINUX")" 'UseKeychain' || return 1
+  # Linux's OpenSSH rejects UseKeychain unless IgnoreUnknown covers it
+  [ "$(grep -n IgnoreUnknown <<<"$out" | cut -d: -f1)" -lt "$(grep -n 'UseKeychain yes' <<<"$out" | cut -d: -f1)" ] || { echo "  FAIL: IgnoreUnknown must precede UseKeychain"; return 1; }
   printf '%s\n' "$out" > "$TMP/ssh_config"; ssh -G -F "$TMP/ssh_config" example.com >/dev/null 2>&1 || { echo "  FAIL: ssh rejects config"; return 1; }
   for f in "$SSH_MIGRATE_SH:bash" "$SSH_MIGRATE_PS:pwsh"; do
     local tmpl="${f%%:*}" sh="${f##*:}" script="$TMP/migrate.$([ "${f##*:}" = bash ] && echo sh || echo ps1)"

@@ -7,6 +7,7 @@ Include config.local
 Host *
   AddKeysToAgent yes
 {{- if eq .os "darwin" }}
+  IgnoreUnknown UseKeychain        # Homebrew's openssh doesn't know it
   UseKeychain yes
 {{- end }}
   ServerAliveInterval 60
