@@ -8,4 +8,16 @@
         args = ["--depth", "1"]
     [".oh-my-zsh".pull]
         args = ["--ff-only"]
+
+# zsh plugins, sourced directly by .zshrc (not via oh-my-zsh, so they work without it too)
+{{- range list "zsh-autosuggestions" "zsh-syntax-highlighting" }}
+[".local/share/zsh-plugins/{{ . }}"]
+    type = "git-repo"
+    url = "https://github.com/zsh-users/{{ . }}.git"
+    refreshPeriod = "168h"
+    [".local/share/zsh-plugins/{{ . }}".clone]
+        args = ["--depth", "1"]
+    [".local/share/zsh-plugins/{{ . }}".pull]
+        args = ["--ff-only"]
+{{- end }}
 {{- end }}

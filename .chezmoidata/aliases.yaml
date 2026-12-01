@@ -8,7 +8,7 @@ aliases:
   - { name: "....",  zsh: "cd ../../..",          pwsh: "Set-Location ../../.." }
   - { name: ".....", zsh: "cd ../../../..",       pwsh: "Set-Location ../../../.." }
   - { name: home,    zsh: "cd ~",                 pwsh: "Set-Location $HOME" }
-  - { name: ll,      zsh: "ls -la" }
+  # ll is defined in .zshrc and the PowerShell profile (uses eza when installed)
   # git
   - { name: ggs,   cmd: "git status" }
   - { name: gga,   cmd: "git add" }

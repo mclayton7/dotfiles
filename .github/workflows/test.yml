@@ -1,0 +1,68 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zsh tmux vim jq
+          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install chezmoi tmux jq
+      - name: Run tests
+        run: bash tests/run.sh
+
+  # tests/run.sh is bash + zsh + tmux; on Windows, render every PowerShell template
+  # with chezmoi itself and check that it parses and that the profile loads.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install chezmoi
+        run: |
+          iex "&{$(irm 'https://get.chezmoi.io/ps1')} -b '$HOME/bin'"
+          "$HOME/bin" | Out-File -Append $env:GITHUB_PATH
+      - name: Render and parse PowerShell templates
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'cfg/chezmoi.toml'
+          New-Item -Force $cfg | Out-Null
+          $data = '{"name":"Test User","email":"t@example.com","work":false,"os":"windows","wsl":false}'
+          $failed = 0
+          $templates = Get-ChildItem -Recurse -File -Filter '*.ps1.tmpl' | Where-Object FullName -notmatch '\\\.git\\'
+          foreach ($t in $templates) {
+            $out = Join-Path $env:RUNNER_TEMP ($t.BaseName)
+            Get-Content -Raw $t.FullName | chezmoi --source . --config $cfg execute-template --override-data $data | Set-Content $out
+            if ($LASTEXITCODE) { Write-Host "render failed: $($t.Name)"; $failed++; continue }
+            $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($out, [ref]$null, [ref]$errs) | Out-Null
+            if ($errs.Count) { Write-Host "parse errors in $($t.Name):"; $errs | ForEach-Object { Write-Host "  $($_.Message)" }; $failed++ }
+            else { Write-Host "ok: $($t.Name)" }
+          }
+          # the profile loads cleanly on a real Windows box
+          . (Join-Path $env:RUNNER_TEMP 'profile.ps1')
+          if (-not (Get-Command ggs -ErrorAction SilentlyContinue)) { Write-Host 'profile did not define aliases'; $failed++ }
+          if ($failed) { exit 1 }
+      - name: Rendered gitconfig parses
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'cfg/chezmoi.toml'
+          $data = '{"name":"Test User","email":"t@example.com","work":false,"os":"windows","wsl":false}'
+          Get-Content -Raw dot_gitconfig.tmpl | chezmoi --source . --config $cfg execute-template --override-data $data | Set-Content "$env:RUNNER_TEMP/gitconfig"
+          git config -f "$env:RUNNER_TEMP/gitconfig" --list
+          if ($LASTEXITCODE) { exit 1 }

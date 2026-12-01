@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. macOS only. Re-runs whenever this file changes.
+# Key-repeat changes take effect after logging out and back in.
+set -u
+# Fast key repeat (System Settings only goes down to 2 / 15)
+defaults write NSGlobalDomain KeyRepeat -int 2
+defaults write NSGlobalDomain InitialKeyRepeat -int 15
+# Finder: show hidden files, all file extensions and the path bar
+defaults write com.apple.finder AppleShowAllFiles -bool true
+defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+defaults write com.apple.finder ShowPathbar -bool true
+# No .DS_Store files on network shares or USB drives
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+killall Finder >/dev/null 2>&1 || true
+echo "[macos] defaults applied (log out and back in for key repeat)"
+exit 0

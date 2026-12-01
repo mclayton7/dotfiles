@@ -1,0 +1,16 @@
+# Managed by chezmoi. Windows only. Runs once per machine, before chezmoi first writes ~/.ssh/config:
+# an existing hand-written config moves to ~/.ssh/config.local, which the managed config includes.
+$cfg = Join-Path $HOME '.ssh/config'
+$localCfg = Join-Path $HOME '.ssh/config.local'
+if (-not (Test-Path $cfg -PathType Leaf)) { exit 0 }
+if (Select-String -Path $cfg -Pattern 'Managed by chezmoi' -Quiet) { exit 0 }
+if (Test-Path $localCfg) {
+    $dest = Join-Path $HOME (".dotfiles-backup/" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    Copy-Item $cfg (Join-Path $dest 'ssh_config')
+    Write-Host "[ssh] ~/.ssh/config.local already exists; old config backed up to $dest/ssh_config"
+} else {
+    Move-Item $cfg $localCfg
+    Write-Host '[ssh] moved ~/.ssh/config -> ~/.ssh/config.local'
+}
+exit 0

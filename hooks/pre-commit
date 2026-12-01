@@ -2,10 +2,11 @@
 # Secrets guard: refuse commits that stage key/token files or secret-looking content.
 set -euo pipefail
 bad_paths='(^|/)(private_)?(dot_|\.)(ssh|gnupg|kube)(/|$)|(^|/)gh/hosts\.yml$|\.pem$|(^|/)(private_)?id_(rsa|ed25519|ecdsa|dsa)'
+allowed_paths='^private_dot_ssh/(private_)?config(\.tmpl)?$'   # ssh config, never keys
 bad_content='BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}'
 fail=0
 while IFS= read -r -d '' f; do
-  if [[ "$f" =~ $bad_paths ]]; then echo "secrets guard: refusing path: $f" >&2; fail=1; continue; fi
+  if [[ "$f" =~ $bad_paths && ! "$f" =~ $allowed_paths ]]; then echo "secrets guard: refusing path: $f" >&2; fail=1; continue; fi
   # read via process substitution: with pipefail, `git show | grep -q` can SIGPIPE and hide a match
   if grep -qE "$bad_content" < <(git show ":$f" 2>/dev/null); then
     echo "secrets guard: secret-looking content in: $f" >&2; fail=1

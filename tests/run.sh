@@ -34,6 +34,8 @@ test_secrets_guard() {
   git -C "$r" add private_dot_ssh
   if git -C "$r" commit -qm key >/dev/null 2>&1; then echo "  FAIL: ssh key commit allowed"; return 1; fi
   git -C "$r" reset -q
+  printf 'Host *\n  AddKeysToAgent yes\n' > "$r/private_dot_ssh/private_config.tmpl"; git -C "$r" add private_dot_ssh/private_config.tmpl
+  git -C "$r" commit -qm sshcfg >/dev/null 2>&1 || { echo "  FAIL: ssh config commit blocked"; return 1; }
   echo "oauth_token: x" > "$r/dot_config/gh/hosts.yml"; git -C "$r" add dot_config/gh
   if git -C "$r" commit -qm gh >/dev/null 2>&1; then echo "  FAIL: gh hosts.yml commit allowed"; return 1; fi
   git -C "$r" reset -q; rm -rf "$r/dot_config/gh"
@@ -78,6 +80,18 @@ test_gitconfig() {
   [ "$(gitcfg "$WIN" credential.helper)" = "manager" ] || { echo "  FAIL: win helper"; return 1; }
   [ "$(gitcfg "$WSL" credential.helper)" = "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe" ] || { echo "  FAIL: wsl helper: $(gitcfg "$WSL" credential.helper)"; return 1; }
   [ -z "$(gitcfg "$LINUX" credential.helper)" ] || { echo "  FAIL: linux helper set"; return 1; }
+  # GitHub HTTPS goes through gh on every OS (gh auth setup-git's edit is overwritten by apply)
+  for p in "$MAC" "$LINUX" "$WSL" "$WIN"; do
+    render dot_gitconfig.tmpl "$p" > "$TMP/gitconfig"
+    [ "$(git config -f "$TMP/gitconfig" --get-all credential.https://github.com.helper | tail -1)" = "!gh auth git-credential" ] || { echo "  FAIL: gh helper $p"; return 1; }
+  done
+  [ "$(gitcfg "$MAC" pull.ff)" = "only" ] && [ "$(gitcfg "$MAC" fetch.prune)" = "true" ] &&
+  [ "$(gitcfg "$MAC" merge.conflictStyle)" = "zdiff3" ] && [ "$(gitcfg "$MAC" rerere.enabled)" = "true" ] &&
+  [ "$(gitcfg "$MAC" gpg.format)" = "ssh" ] || { echo "  FAIL: git defaults"; return 1; }
+  # pager falls back to less, and add -p to cat, when delta is not installed
+  local pager filt; pager="$(gitcfg "$MAC" core.pager)"; filt="$(gitcfg "$MAC" interactive.diffFilter)"
+  [ "$(echo hi | env -i PATH=/usr/bin:/bin LESS=FX sh -c "$pager")" = "hi" ] || { echo "  FAIL: pager fallback"; return 1; }
+  [ "$(echo hi | env -i PATH=/usr/bin:/bin sh -c "$filt")" = "hi" ] || { echo "  FAIL: diffFilter fallback"; return 1; }
   [ "$(gitcfg '{"os":"darwin","work":true,"email":"w@x"}' user.email)" = "w@x" ] || { echo "  FAIL: work email"; return 1; }
   # local overrides win: include must be the last section
   [ "$(render dot_gitconfig.tmpl "$MAC" | grep -E '^\[' | tail -1)" = "[include]" ] || { echo "  FAIL: include not last"; return 1; }
@@ -99,7 +113,7 @@ test_aliases() {
   assert_contains "$z" "^alias ggs='git status'$" &&
   assert_contains "$z" "^alias \.\.='cd \.\.'$" &&
   assert_contains "$z" "^alias ggroot='cd \"\\\$\(git rev-parse --show-toplevel\)\"'$" &&
-  assert_contains "$z" "^alias ll='ls -la'$" || return 1
+  assert_not_contains "$z" "^alias ll=" || return 1      # ll lives in .zshrc (eza-aware)
   printf '%s\n' "$z" > "$TMP/a.zsh"; zsh -n "$TMP/a.zsh" || { echo "  FAIL: zsh syntax"; return 1; }
   [ "$(zsh -fc "source $TMP/a.zsh; alias ggds")" = "ggds='git diff --staged'" ] || { echo "  FAIL: zsh alias ggds"; return 1; }
   ps="$(render_str '{{ template "aliases.ps1" . }}' "$WIN")" || { echo "  FAIL: ps render"; return 1; }
@@ -121,6 +135,11 @@ test_zshrc() {
     assert_contains "$out" '\.dotnet/tools' &&
     assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'oh-my-posh' || return 1
     assert_not_contains "$out" 'tmux new-session' || return 1     # tmux autostart is opt-in
+    assert_contains "$out" '^export EDITOR=vim VISUAL=vim$' && assert_contains "$out" 'setopt hist_ignore_space' &&
+    assert_contains "$out" "alias ll='eza " && assert_contains "$out" "alias ll='ls -la'" &&
+    assert_contains "$out" 'zsh-autosuggestions\.zsh' || return 1
+    # syntax highlighting is sourced after everything else, including .zshrc.local
+    [ "$(grep -n 'zsh-syntax-highlighting\.zsh' <<<"$out" | cut -d: -f1)" -gt "$(grep -n 'zshrc\.local' <<<"$out" | tail -1 | cut -d: -f1)" ] || { echo "  FAIL: syntax highlighting not last"; return 1; }
   done
   mac="$(render dot_zshrc.tmpl "$MAC")"; lin="$(render dot_zshrc.tmpl "$LINUX")"; wsl="$(render dot_zshrc.tmpl "$WSL")"
   for pat in '\.rd/bin' 'iterm2_shell_integration' 'docker/completions'; do
@@ -143,6 +162,8 @@ test_zshrc() {
   [ "$out" = "ok" ] || { echo "  FAIL: bare shell output: $out"; return 1; }
   # oh-my-zsh external: unix only, git-repo
   out="$(render .chezmoiexternal.toml.tmpl "$MAC")"; assert_contains "$out" '\.oh-my-zsh' && assert_contains "$out" 'git-repo' || return 1
+  assert_contains "$out" 'zsh-users/zsh-autosuggestions\.git' && assert_contains "$out" 'zsh-users/zsh-syntax-highlighting\.git' || return 1
+  python3 -c 'import sys, tomllib; tomllib.loads(sys.stdin.read())' <<<"$out" || { echo "  FAIL: externals toml"; return 1; }
   out="$(render .chezmoiexternal.toml.tmpl "$WIN")"; assert_not_contains "$out" 'oh-my-zsh' || return 1
   python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$REPO/private_dot_config/starship.toml" || { echo "  FAIL: starship.toml"; return 1; }
 }
@@ -182,7 +203,9 @@ test_tmux() {
     printf '%s\n' "$out" > "$TMP/tmux.conf"
     tmux_loads "$TMP/tmux.conf" || { echo "  FAIL: tmux rejects config for $p"; return 1; }
     assert_contains "$out" 'set -g mouse on' && assert_contains "$out" 'extended-keys on' &&
-    assert_contains "$out" 'focus-events on' && assert_contains "$out" 'mode-keys vi' || return 1
+    assert_contains "$out" 'focus-events on' && assert_contains "$out" 'mode-keys vi' &&
+    assert_contains "$out" 'escape-time 10' && assert_contains "$out" 'tmux-256color' &&
+    assert_contains "$out" 'base-index 1' && assert_contains "$out" 'pane_current_path' || return 1
   done
   assert_contains "$(render dot_tmux.conf.tmpl "$MAC")" 'pbcopy' &&
   assert_contains "$(render dot_tmux.conf.tmpl "$WSL")" 'clip\.exe' &&
@@ -211,7 +234,9 @@ test_pwsh_profile() {
   assert_contains "$out" 'starship init powershell' && assert_not_contains "$out" 'oh-my-posh' &&
   assert_contains "$out" 'zoxide init powershell' && assert_contains "$out" "PSReadlineChordReverseHistory 'Ctrl\+r'" &&
   assert_contains "$out" "PSReadlineChordProvider 'Ctrl\+t'" && assert_contains "$out" 'local\.ps1' &&
-  assert_contains "$out" 'function ggs \{ git status @args \}' || return 1
+  assert_contains "$out" 'function ggs \{ git status @args \}' &&
+  assert_contains "$out" 'function ll \{ eza ' && assert_contains "$out" 'function ll \{ Get-ChildItem' &&
+  assert_contains "$out" "EDITOR = 'vim'" || return 1
   # Review Focus 4: identical on work and personal machines (OneDrive syncs this file)
   render "$PS_PROFILE" '{"os":"windows","work":true,"email":"w@x","name":"W"}' > "$TMP/p_work.ps1"
   render "$PS_PROFILE" '{"os":"windows","work":false,"email":"p@x","name":"P"}' > "$TMP/p_home.ps1"
@@ -297,7 +322,12 @@ test_managed_per_os() {
   for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^\.config/powershell/profile\.ps1$'; do
     assert_contains "$w" "$x" && assert_not_contains "$m" "$x" && assert_not_contains "$l" "$x" || return 1
   done
-  for x in '^\.gitconfig$' '^\.config/starship\.toml$' '^\.config/git/ignore$'; do
+  for x in '^05-ssh-config-local\.sh$'; do
+    assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_not_contains "$w" "$x" || return 1
+  done
+  assert_contains "$w" '^05-ssh-config-local\.ps1$' && assert_not_contains "$m" '^05-ssh-config-local\.ps1$' || return 1
+  assert_contains "$m" '^40-macos-defaults\.sh$' && assert_not_contains "$l" '40-macos' && assert_not_contains "$w" '40-macos' || return 1
+  for x in '^\.gitconfig$' '^\.config/starship\.toml$' '^\.config/git/ignore$' '^\.ssh/config$'; do
     assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_contains "$w" "$x" || return 1
   done
 }
@@ -338,9 +368,10 @@ test_more_secrets_ignored() {     # chezmoi add of other credential files must b
   local src="$TMP/addsrc" h="$TMP/addhome" f
   git clone -q "$REPO" "$src"; cp "$REPO/.chezmoiignore" "$src/"   # test the working tree, not HEAD
   git -C "$src" add -A >/dev/null; git -C "$src" -c user.email=t@t -c user.name=t commit -qm wt --no-verify >/dev/null 2>&1
-  mkdir -p "$h/.aws" "$h/.docker" "$h/.azure"
-  for f in .aws/credentials .netrc .docker/config.json .npmrc .azure/accessTokens.json; do echo secret > "$h/$f"; done
-  for f in .aws/credentials .netrc .docker/config.json .npmrc .azure/accessTokens.json; do
+  mkdir -p "$h/.aws" "$h/.docker" "$h/.azure" "$h/.ssh/keys"
+  local secrets=".aws/credentials .netrc .docker/config.json .npmrc .azure/accessTokens.json .ssh/id_ed25519 .ssh/known_hosts .ssh/keys/work"
+  for f in $secrets; do echo secret > "$h/$f"; done
+  for f in $secrets; do
     chezmoi --source "$src" --config "$EMPTY_CFG" --config-format toml --destination "$h" \
       --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" add "$h/$f" >/dev/null 2>&1
   done
@@ -377,6 +408,42 @@ test_hook_large_file() {          # secret near the top of a >64KB file must sti
   for i in 1 2 3 4 5; do
     if git -C "$r" commit -qm big >/dev/null 2>&1; then echo "  FAIL: large file with token committed (try $i)"; return 1; fi
   done
+}
+
+# ssh config: managed file includes config.local first; an existing hand-written config is moved there once
+SSH_MIGRATE_SH="run_once_before_05-ssh-config-local.sh.tmpl"
+SSH_MIGRATE_PS="run_once_before_05-ssh-config-local.ps1.tmpl"
+test_ssh_config() {
+  local out h="$TMP/sshhome" pwsh
+  out="$(render private_dot_ssh/private_config.tmpl "$MAC")"
+  [ "$(grep -v '^#' <<<"$out" | grep -v '^$' | head -1)" = "Include config.local" ] || { echo "  FAIL: Include not first"; return 1; }
+  assert_contains "$out" 'UseKeychain yes' && assert_not_contains "$(render private_dot_ssh/private_config.tmpl "$LINUX")" 'UseKeychain' || return 1
+  printf '%s\n' "$out" > "$TMP/ssh_config"; ssh -G -F "$TMP/ssh_config" example.com >/dev/null 2>&1 || { echo "  FAIL: ssh rejects config"; return 1; }
+  for f in "$SSH_MIGRATE_SH:bash" "$SSH_MIGRATE_PS:pwsh"; do
+    local tmpl="${f%%:*}" sh="${f##*:}" script="$TMP/migrate.$([ "${f##*:}" = bash ] && echo sh || echo ps1)"
+    [ "$sh" = pwsh ] && { pwsh="$(command -v pwsh)" || continue; sh="$pwsh -NoProfile -NonInteractive -File"; }
+    render "$tmpl" "$MAC" > "$script"
+    rm -rf "$h"; mkdir -p "$h/.ssh"; echo 'Host pi' > "$h/.ssh/config"
+    env HOME="$h" $sh "$script" >/dev/null || { echo "  FAIL: $tmpl errored"; return 1; }
+    [ ! -e "$h/.ssh/config" ] && [ "$(cat "$h/.ssh/config.local")" = "Host pi" ] || { echo "  FAIL: $tmpl did not move config"; return 1; }
+    echo '# Managed by chezmoi' > "$h/.ssh/config"; env HOME="$h" $sh "$script" >/dev/null
+    [ "$(cat "$h/.ssh/config.local")" = "Host pi" ] && [ ! -d "$h/.dotfiles-backup" ] || { echo "  FAIL: $tmpl touched a managed config"; return 1; }
+    echo 'Host other' > "$h/.ssh/config"; env HOME="$h" $sh "$script" >/dev/null
+    [ "$(cat "$h/.ssh/config.local")" = "Host pi" ] && [ "$(cat "$h"/.dotfiles-backup/*/ssh_config)" = "Host other" ] || { echo "  FAIL: $tmpl clobbered config.local"; return 1; }
+    rm -rf "$h"; mkdir -p "$h"; env HOME="$h" $sh "$script" >/dev/null || { echo "  FAIL: $tmpl errored with no ~/.ssh"; return 1; }
+  done
+}
+
+test_macos_defaults() {
+  render run_onchange_after_40-macos-defaults.sh.tmpl "$MAC" > "$TMP/defaults.sh" && bash -n "$TMP/defaults.sh"
+}
+
+test_packages() {
+  local d; d="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml data --format json)" || { echo "  FAIL: data"; return 1; }
+  for x in jq tree htop shellcheck eza git-delta; do
+    jq -e --arg x "$x" '.packages.brew | index($x)' <<<"$d" >/dev/null && jq -e --arg x "$x" '.packages.apt | index($x)' <<<"$d" >/dev/null || { echo "  FAIL: $x missing"; return 1; }
+  done
+  jq -e '[.packages.script[].name] | index("zoxide") | not' <<<"$d" >/dev/null || { echo "  FAIL: zoxide still from script"; return 1; }
 }
 
 # --- runner ---

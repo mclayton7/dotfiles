@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. Runs once per machine, before chezmoi first writes ~/.ssh/config:
+# an existing hand-written config moves to ~/.ssh/config.local, which the managed config includes.
+set -u
+cfg="$HOME/.ssh/config" local_cfg="$HOME/.ssh/config.local"
+[ -f "$cfg" ] && [ ! -L "$cfg" ] || exit 0
+grep -q 'Managed by chezmoi' "$cfg" && exit 0
+if [ -e "$local_cfg" ]; then
+  dest="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$dest" && cp -p "$cfg" "$dest/ssh_config" && echo "[ssh] ~/.ssh/config.local already exists; old config backed up to $dest/ssh_config"
+else
+  mv "$cfg" "$local_cfg" && chmod 600 "$local_cfg" && echo "[ssh] moved ~/.ssh/config -> ~/.ssh/config.local"
+fi
+exit 0

@@ -1,0 +1,13 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.ssh/config`.
+# Hosts and anything machine-specific go in ~/.ssh/config.local. It is included first,
+# and ssh uses the first value it finds for each option, so settings there win.
+# Keys are never managed by this repo.
+Include config.local
+
+Host *
+  AddKeysToAgent yes
+{{- if eq .os "darwin" }}
+  UseKeychain yes
+{{- end }}
+  ServerAliveInterval 60
+  ServerAliveCountMax 3

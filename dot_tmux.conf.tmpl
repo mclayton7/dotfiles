@@ -1,5 +1,23 @@
 # Managed by chezmoi — edit with `chezmoi edit ~/.tmux.conf`.
 
+# No delay after Esc (the 500ms default makes vim feel laggy), and a longer scrollback
+set -sg escape-time 10
+set -g history-limit 50000
+
+# 256 colours inside tmux, and pass truecolor through from the outer terminal
+set -g default-terminal "tmux-256color"
+set -sa terminal-features ',*:RGB'
+
+# Number windows and panes from 1 (matches the keyboard), and close gaps when a window closes
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+
+# New splits and windows open in the current pane's directory
+bind '"' split-window -v -c "#{pane_current_path}"
+bind % split-window -h -c "#{pane_current_path}"
+bind c new-window -c "#{pane_current_path}"
+
 # Mouse: click to select panes/windows, drag to resize, scroll to enter copy mode
 set -g mouse on
 

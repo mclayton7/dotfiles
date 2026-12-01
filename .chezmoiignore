@@ -5,9 +5,9 @@ hooks/
 README.md
 .superpowers/
 
-# Secrets are never managed by this repo
-.ssh
-.ssh/**
+# Secrets are never managed by this repo. ~/.ssh/config is the one exception (no keys in it).
+.ssh/*
+!.ssh/config
 .gnupg
 .gnupg/**
 .kube
@@ -31,13 +31,18 @@ README.md
 .tmux.conf
 .oh-my-zsh
 00-backup.sh
+05-ssh-config-local.sh
 10-install-packages.sh
 30-enable-secrets-hook.sh
 {{- else }}
 .config/powershell
 .config/powershell/**
 00-backup.ps1
+05-ssh-config-local.ps1
 10-install-packages.ps1
 20-powershell-profile-stub.ps1
 30-enable-secrets-hook.ps1
+{{- end }}
+{{- if ne .os "darwin" }}
+40-macos-defaults.sh
 {{- end }}

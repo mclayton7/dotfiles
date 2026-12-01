@@ -12,6 +12,8 @@ export PATH="$HOME/.rd/bin:$PATH"            # Rancher Desktop
 fpath=("$HOME/.docker/completions" $fpath)   # Docker CLI completions
 {{- end }}
 
+export EDITOR=vim VISUAL=vim
+
 # --- oh-my-zsh (prompt is starship, so no OMZ theme) ---
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME=""
@@ -21,6 +23,11 @@ if [ -f "$ZSH/oh-my-zsh.sh" ]; then
 else
   autoload -Uz compinit && compinit
 fi
+setopt hist_ignore_space                     # a command typed with a leading space stays out of history
+
+# --- zsh plugins (cloned by .chezmoiexternal.toml.tmpl); syntax highlighting is sourced at the end ---
+ZSH_PLUGINS="$HOME/.local/share/zsh-plugins"
+[ -f "$ZSH_PLUGINS/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$ZSH_PLUGINS/zsh-autosuggestions/zsh-autosuggestions.zsh"
 {{- if eq .os "darwin" }}
 
 [ -e "$HOME/.iterm2_shell_integration.zsh" ] && source "$HOME/.iterm2_shell_integration.zsh"
@@ -80,8 +87,16 @@ alias open='explorer.exe'
 
 # --- shared aliases (.chezmoidata/aliases.yaml) ---
 {{- template "aliases.zsh" . }}
+if has eza; then
+  alias ll='eza -la --git --icons --group-directories-first'
+else
+  alias ll='ls -la'
+fi
 
 [ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
+
+# must come after every other widget is defined
+[ -f "$ZSH_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$ZSH_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 {{- if get . "tmux_autostart" }}
 
 # --- tmux: attach to (or start) the "default" session; not inside tmux or VS Code ---

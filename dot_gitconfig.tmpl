@@ -7,6 +7,28 @@
 	defaultBranch = main
 [push]
 	autoSetupRemote = true
+[pull]
+	ff = only
+[fetch]
+	prune = true
+[rebase]
+	autoSquash = true
+	autoStash = true
+	updateRefs = true
+[rerere]
+	enabled = true
+[diff]
+	algorithm = histogram
+	colorMoved = default
+[merge]
+	conflictStyle = zdiff3
+[branch]
+	sort = -committerdate
+[help]
+	autocorrect = prompt
+# Sign with SSH keys: set user.signingkey and commit.gpgsign in ~/.gitconfig.local (see README).
+[gpg]
+	format = ssh
 [filter "lfs"]
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
@@ -14,11 +36,25 @@
 	required = true
 [core]
 	editor = vim
+	# delta when installed, plain less otherwise
+	pager = "if command -v delta >/dev/null 2>&1; then delta; else less; fi"
 {{- if eq .os "windows" }}
 	autocrlf = true
 {{- else }}
 	autocrlf = input
 {{- end }}
+[interactive]
+	diffFilter = "if command -v delta >/dev/null 2>&1; then delta --color-only; else cat; fi"
+[delta]
+	navigate = true
+# GitHub over HTTPS uses gh's token on every OS (what `gh auth setup-git` would write,
+# kept here because chezmoi apply overwrites this file).
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
 {{- if eq .os "darwin" }}
 [credential]
 	helper = osxkeychain

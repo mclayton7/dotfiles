@@ -1,9 +1,13 @@
 # dotfiles
 
-My shell, prompt, git, tmux and vim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
+My shell, prompt, git, ssh, tmux and vim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
 - **vim**: plugin-free `.vimrc` (system clipboard, persistent undo, space as leader); git uses vim as its editor.
-- **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship; optional tmux autostart.
+- **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship, autosuggestions and syntax highlighting; optional tmux autostart.
+- **git**: delta for diffs (when installed), `pull --ff-only`, prune on fetch, rerere, zdiff3 conflicts (needs git 2.35+), gh for GitHub HTTPS auth on every OS.
+- **tmux**: no Esc delay, truecolor, windows numbered from 1, splits open in the current directory.
+- **ssh**: a shared `~/.ssh/config` (agent, keychain on macOS, keep-alives) that includes your machine's `~/.ssh/config.local` first. Keys are never managed.
+- **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
 - **Shared everywhere:** one starship prompt (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
@@ -55,9 +59,11 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 
 ### What `apply` does the first time
 
-1. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
-2. Installs the core tools, including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on.
-3. Writes the config files.
+1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
+2. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
+3. Installs the core tools (git, gh, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta` and `eza` aren't in apt and are reported as failed; everything still works without them.
+4. Writes the config files.
+5. On macOS, applies the `defaults` above (log out and back in for key repeat).
 
 ### Work machines
 
@@ -83,16 +89,31 @@ If your company doesn't allow signing in to a personal GitHub account, make this
 | `~/.config/powershell/local.ps1` | the same for PowerShell |
 | `~/.vimrc.local` | vim: extra settings or plugins for this machine only |
 | `~/.gitconfig.local` | git: signing key, work-only settings (overrides the shared config) |
+| `~/.ssh/config.local` | ssh: your `Host` entries (included before the shared defaults, so its settings win) |
+
+### Sign commits with your SSH key
+
+`gpg.format = ssh` is already set. On a machine where you want signed commits, add to `~/.gitconfig.local`:
+
+```ini
+[user]
+	signingkey = ~/.ssh/id_ed25519.pub
+[commit]
+	gpgsign = true
+```
+
+Then add the same public key to GitHub as a **Signing key** (Settings → SSH and GPG keys).
 
 ## Secrets
 
-Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, `gh` auth, `.netrc`, `.npmrc` and others) never go in this repo. `.chezmoiignore` makes `chezmoi add` refuse them. A pre-commit hook (`hooks/pre-commit`) also blocks key files and token-like strings, and `chezmoi apply` turns that hook on automatically on every machine.
+Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, `gh` auth, `.netrc`, `.npmrc` and others) never go in this repo. The only file under `~/.ssh` it manages is `config`. `.chezmoiignore` makes `chezmoi add` refuse them. A pre-commit hook (`hooks/pre-commit`) also blocks key files and token-like strings, and `chezmoi apply` turns that hook on automatically on every machine.
 
 ## Repo layout
 
-- `dot_*`, `private_dot_config/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
+- `dot_*`, `private_dot_config/`, `private_dot_ssh/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
-- `run_*`: backup, install, and PowerShell-profile scripts
-- `tests/run.sh`: renders every platform's config on one machine and checks it (needs `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
+- `run_*`: backup, ssh-config migration, install, PowerShell-profile and macOS-defaults scripts
+- `tests/run.sh`: renders every platform's config on one machine and checks it (needs `chezmoi`, `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
+- `.github/workflows/test.yml`: runs the tests on macOS and Ubuntu, and renders and parses the PowerShell templates on Windows
 - `docs/`: design and build plan
