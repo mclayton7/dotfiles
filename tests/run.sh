@@ -157,7 +157,7 @@ test_zshrc() {
   out="$(render dot_zprofile.tmpl "$LINUX")"; assert_contains "$out" 'linuxbrew' && assert_not_contains "$out" '/opt/homebrew' || return 1
   # Review Focus 1: no tools installed -> shell still starts cleanly
   local h="$TMP/barehome"; mkdir -p "$h"
-  printf "%s\n" "$mac" > "$h/.zshrc"   # no .zprofile: it would put Homebrew tools back on PATH
+  printf "%s\n" "$mac" > "$h/.zshrc"; cp "$REPO/dot_zshenv" "$h/.zshenv"   # no .zprofile: it would put Homebrew tools back on PATH
   out="$(env -i HOME="$h" PATH=/usr/bin:/bin ZDOTDIR="$h" TERM=xterm zsh -il -c 'echo ok' 2>&1)"
   [ "$out" = "ok" ] || { echo "  FAIL: bare shell output: $out"; return 1; }
   # oh-my-zsh external: unix only, git-repo
@@ -316,7 +316,7 @@ managed_for() {
 test_managed_per_os() {
   local m w l
   m="$(managed_for "$MAC")"; w="$(managed_for "$WIN")"; l="$(managed_for "$WSL")"
-  for x in '^00-backup\.sh$' '^10-install-packages\.sh$' '^\.zshrc$' '^\.zprofile$' '^\.tmux\.conf$' '^\.oh-my-zsh$'; do
+  for x in '^00-backup\.sh$' '^10-install-packages\.sh$' '^\.zshrc$' '^\.zshenv$' '^\.zprofile$' '^\.tmux\.conf$' '^\.oh-my-zsh$'; do
     assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_not_contains "$w" "$x" || return 1
   done
   for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^\.config/powershell/profile\.ps1$'; do

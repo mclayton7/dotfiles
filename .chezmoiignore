@@ -27,6 +27,7 @@ README.md
 # Per-OS exclusions. Scripts are matched by target name (source name minus run_*_ prefixes and .tmpl).
 {{- if eq .os "windows" }}
 .zshrc
+.zshenv
 .zprofile
 .tmux.conf
 .oh-my-zsh

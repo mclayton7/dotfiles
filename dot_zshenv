@@ -1,0 +1,4 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.zshenv`.
+# Debian/Ubuntu's /etc/zsh/zshrc runs compinit itself; .zshrc (oh-my-zsh) already does,
+# so skip the global one: faster startup, and no insecure-directory prompt.
+skip_global_compinit=1

@@ -60,7 +60,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 ### What `apply` does the first time
 
 1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
-2. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
+2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
 3. Installs the core tools (git, gh, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta` and `eza` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files.
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).

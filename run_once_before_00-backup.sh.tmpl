@@ -2,7 +2,7 @@
 # Managed by chezmoi. Runs once per machine, before chezmoi first overwrites these files.
 set -u
 dest="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
-for f in .zshrc .zprofile .gitconfig .tmux.conf .vimrc; do
+for f in .zshrc .zshenv .zprofile .gitconfig .tmux.conf .vimrc; do
   if [ -f "$HOME/$f" ] && [ ! -L "$HOME/$f" ]; then
     mkdir -p "$dest" && cp -p "$HOME/$f" "$dest/" && echo "[backup] $f -> $dest/"
   fi
