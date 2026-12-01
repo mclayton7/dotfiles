@@ -170,7 +170,7 @@ test_zshrc() {
 
 # tmux_loads <file> — exit 0 if tmux sources the file without errors (isolated server).
 tmux_loads() {
-  local sock="chezmoi-test-$$" rc
+  local sock="chezmoi-test-$$-$RANDOM-$RANDOM" rc   # fresh socket per call: reusing one races the previous kill-server
   tmux -L "$sock" -f /dev/null new-session -d \; source-file "$1" >/dev/null 2>&1; rc=$?
   tmux -L "$sock" kill-server >/dev/null 2>&1
   return $rc
