@@ -189,6 +189,17 @@ test_tmux() {
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
 }
 
+# vimrc loads cleanly in vim (no errors with or without defaults.vim) and sources ~/.vimrc.local
+test_vimrc() {
+  command -v vim >/dev/null || { echo "  SKIP: no vim"; return 0; }
+  local h="$TMP/vimhome" out
+  mkdir -p "$h"; cp "$REPO/dot_vimrc" "$h/.vimrc"; echo 'let g:local_loaded = 1' > "$h/.vimrc.local"
+  out="$(HOME="$h" vim -Nu "$h/.vimrc" -i NONE -es -c 'if v:errmsg != "" | cquit | endif' -c 'echo &undofile g:local_loaded' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: vim errors: $out"; return 1; }
+  [ -d "$h/.vim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
+  managed_for "$WIN" | grep -qx '.vimrc' && managed_for "$MAC" | grep -qx '.vimrc' || { echo "  FAIL: .vimrc not managed everywhere"; return 1; }
+}
+
 PS_PROFILE="private_dot_config/powershell/profile.ps1.tmpl"
 PS_STUB="run_onchange_after_20-powershell-profile-stub.ps1.tmpl"
 

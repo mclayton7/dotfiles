@@ -1,0 +1,86 @@
+" Managed by chezmoi — edit with `chezmoi edit ~/.vimrc`.
+" Plugin-free defaults that work in any vim 8+ (macOS, Linux, WSL, Git for Windows).
+" Machine-only additions go in ~/.vimrc.local.
+
+set nocompatible
+if filereadable(expand('$VIMRUNTIME/defaults.vim'))
+  unlet! skip_defaults_vim
+  source $VIMRUNTIME/defaults.vim    " syntax, filetype plugins, incsearch, scrolloff, jump to last position
+endif
+let mapleader = ' '
+
+" --- Editing ---
+set encoding=utf-8
+set expandtab tabstop=4 shiftwidth=4 softtabstop=4 shiftround
+set autoindent smarttab
+set backspace=indent,eol,start
+set hidden                           " switch buffers without saving
+set nrformats-=octal                 " Ctrl-A on 007 gives 008, not 010
+set formatoptions+=j                 " remove comment leader when joining lines
+if has('clipboard')
+  set clipboard^=unnamed,unnamedplus " yank/paste use the system clipboard
+endif
+if has('mouse')
+  set mouse=a
+endif
+
+" --- Search ---
+set hlsearch incsearch ignorecase smartcase
+nnoremap <silent> <Esc><Esc> :nohlsearch<CR>
+
+" --- Display ---
+set number relativenumber
+set cursorline
+set signcolumn=auto
+set laststatus=2 ruler showcmd
+set wildmenu wildmode=longest:full,full
+set scrolloff=5 sidescrolloff=5
+set linebreak breakindent
+set list listchars=tab:»\ ,trail:·,nbsp:␣,extends:›,precedes:‹
+set splitbelow splitright
+set shortmess+=c belloff=all
+set updatetime=300
+if has('termguicolors') && ($COLORTERM ==# 'truecolor' || $COLORTERM ==# '24bit')
+  set termguicolors
+endif
+set background=dark
+silent! colorscheme habamax          " ships with vim 9; falls back to default on older vims
+
+" --- Files ---
+set autoread
+set nobackup nowritebackup noswapfile
+if has('persistent_undo')
+  let s:undo = expand('~/.vim/undo')
+  if !isdirectory(s:undo) | silent! call mkdir(s:undo, 'p', 0700) | endif
+  let &undodir = s:undo
+  set undofile
+endif
+
+" --- Keys ---
+nnoremap <leader>w :write<CR>
+nnoremap <leader>q :quit<CR>
+nnoremap <leader>e :Explore<CR>
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+vnoremap < <gv
+vnoremap > >gv
+nnoremap Y y$
+
+" netrw: tree view, no banner
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3
+
+" --- Filetypes ---
+augroup vimrc
+  autocmd!
+  autocmd FileType make,go setlocal noexpandtab
+  autocmd FileType yaml,json,javascript,typescript,html,css,ruby,lua,sh,zsh,vim,toml setlocal tabstop=2 shiftwidth=2 softtabstop=2
+  autocmd FileType gitcommit,markdown,text setlocal spell
+  autocmd FileType gitcommit setlocal textwidth=72 colorcolumn=+1
+augroup END
+
+if filereadable(expand('~/.vimrc.local'))
+  source ~/.vimrc.local
+endif

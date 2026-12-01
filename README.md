@@ -1,7 +1,8 @@
 # dotfiles
 
-My shell, prompt, git and tmux config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
+My shell, prompt, git, tmux and vim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
+- **vim**: plugin-free `.vimrc` (system clipboard, persistent undo, space as leader); git uses vim as its editor.
 - **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship; optional tmux autostart.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
 - **Shared everywhere:** one starship prompt (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
@@ -54,7 +55,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 
 ### What `apply` does the first time
 
-1. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
+1. Backs up your existing `.zshrc`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
 2. Installs the core tools, including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on.
 3. Writes the config files.
 
@@ -80,6 +81,7 @@ If your company doesn't allow signing in to a personal GitHub account, make this
 |---|---|
 | `~/.zshrc.local` | zsh: company proxy, internal tools, one-off PATH entries |
 | `~/.config/powershell/local.ps1` | the same for PowerShell |
+| `~/.vimrc.local` | vim: extra settings or plugins for this machine only |
 | `~/.gitconfig.local` | git: signing key, work-only settings (overrides the shared config) |
 
 ## Secrets
