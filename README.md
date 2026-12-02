@@ -61,7 +61,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 
 1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
 2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`.
-3. Installs the core tools (git, gh, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta` and `eza` aren't in apt and are reported as failed; everything still works without them.
+3. Installs the core tools (git, gh, glab, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta`, `eza` and `glab` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
 
@@ -106,7 +106,7 @@ Then add the same public key to GitHub as a **Signing key** (Settings → SSH an
 
 ## Secrets
 
-Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, `gh` auth, `.netrc`, `.npmrc` and others) never go in this repo. The only file under `~/.ssh` it manages is `config`. `.chezmoiignore` makes `chezmoi add` refuse them. A pre-commit hook (`hooks/pre-commit`) also blocks key files and token-like strings, and `chezmoi apply` turns that hook on automatically on every machine.
+Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, `gh` and `glab` auth, `.netrc`, `.npmrc` and others) never go in this repo. The only file under `~/.ssh` it manages is `config`. `.chezmoiignore` makes `chezmoi add` refuse them. A pre-commit hook (`hooks/pre-commit`) also blocks key files and token-like strings, and `chezmoi apply` turns that hook on automatically on every machine.
 
 ## Repo layout
 

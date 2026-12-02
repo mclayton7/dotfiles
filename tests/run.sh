@@ -39,6 +39,13 @@ test_secrets_guard() {
   echo "oauth_token: x" > "$r/dot_config/gh/hosts.yml"; git -C "$r" add dot_config/gh
   if git -C "$r" commit -qm gh >/dev/null 2>&1; then echo "  FAIL: gh hosts.yml commit allowed"; return 1; fi
   git -C "$r" reset -q; rm -rf "$r/dot_config/gh"
+  mkdir -p "$r/private_dot_config/glab-cli"
+  echo "token: x" > "$r/private_dot_config/glab-cli/private_config.yml"; git -C "$r" add private_dot_config/glab-cli
+  if git -C "$r" commit -qm glab >/dev/null 2>&1; then echo "  FAIL: glab config.yml commit allowed"; return 1; fi
+  git -C "$r" reset -q; rm -rf "$r/private_dot_config/glab-cli"
+  echo "token = glpat-$(printf 'a%.0s' {1..20})" > "$r/dot_foo"; git -C "$r" add dot_foo
+  if git -C "$r" commit -qm glpat >/dev/null 2>&1; then echo "  FAIL: gitlab token commit allowed"; return 1; fi
+  git -C "$r" reset -q; rm -f "$r/dot_foo"
   echo "token = ghp_$(printf 'a%.0s' {1..36})" > "$r/dot_foo"; git -C "$r" add dot_foo
   if git -C "$r" commit -qm tok >/dev/null 2>&1; then echo "  FAIL: github token commit allowed"; return 1; fi
   git -C "$r" reset -q; rm -f "$r/dot_foo"

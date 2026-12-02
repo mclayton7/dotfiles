@@ -1,11 +1,11 @@
 # Core tools installed on every machine. Edit a list and `chezmoi apply` re-runs the installer.
 packages:
-  brew:   [git, git-lfs, gh, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, starship, powershell, jq, git-delta, eza, shellcheck, tlrc, tree, htop]
+  brew:   [git, git-lfs, gh, glab, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, starship, powershell, jq, git-delta, eza, shellcheck, tlrc, tree, htop]
   casks:  [font-caskaydia-cove-nerd-font]
-  apt:    [git, git-lfs, gh, zsh, vim, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip, zoxide, jq, shellcheck, tldr, tree, htop,
-          git-delta, eza]          # git-delta and eza need Ubuntu 24.04+ / Debian 13+
+  apt:    [git, git-lfs, gh, glab, zsh, vim, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip, zoxide, jq, shellcheck, tldr, tree, htop,
+          git-delta, eza]          # git-delta, eza and glab need Ubuntu 24.04+ / Debian 13+
   script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin
     - { name: starship,   url: "https://starship.rs/install.sh", args: ["-y", "-b", "~/.local/bin"] }
-  winget: [Git.Git, GitHub.GitLFS, GitHub.cli, twpayne.chezmoi, Microsoft.PowerShell, marlocarlo.psmux, junegunn.fzf, ajeetdsouza.zoxide, sharkdp.fd, sharkdp.bat, BurntSushi.ripgrep.MSVC, Starship.Starship,
+  winget: [Git.Git, GitHub.GitLFS, GitHub.cli, GLab.GLab, twpayne.chezmoi, Microsoft.PowerShell, marlocarlo.psmux, junegunn.fzf, ajeetdsouza.zoxide, sharkdp.fd, sharkdp.bat, BurntSushi.ripgrep.MSVC, Starship.Starship,
           jqlang.jq, dandavison.delta, eza-community.eza, koalaman.shellcheck, tldr-pages.tlrc]   # Windows has its own tree; no htop
   psgallery: [PSFzf]

@@ -14,6 +14,8 @@ README.md
 .kube/**
 .config/gh
 .config/gh/**
+.config/glab-cli
+.config/glab-cli/**
 .aws
 .aws/**
 .azure
