@@ -12,6 +12,7 @@ if (Test-Command vim) { $env:EDITOR = 'vim'; $env:VISUAL = 'vim' }
 
 # --- prompt (config: ~/.config/starship.toml) ---
 if (Test-Command starship) {
+    $env:STARSHIP_CONFIG = Join-Path $HOME ".config/starship.toml"
     Invoke-Expression (& starship init powershell)
 }
 

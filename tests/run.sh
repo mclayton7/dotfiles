@@ -132,7 +132,7 @@ test_zshrc() {
     assert_contains "$out" 'starship init zsh' && assert_contains "$out" 'zoxide init zsh' &&
     assert_contains "$out" 'fzf --zsh' && assert_contains "$out" 'examples/completion\.zsh' &&
     assert_contains "$out" '\.zshrc\.local' && assert_contains "$out" 'NVM_DIR/nvm\.sh' &&
-    assert_contains "$out" '\.dotnet/tools' &&
+    assert_contains "$out" '\.dotnet/tools' && assert_contains "$out" 'STARSHIP_CONFIG="\$HOME/\.config/starship\.toml"' &&
     assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'oh-my-posh' || return 1
     assert_not_contains "$out" 'tmux new-session' || return 1     # tmux autostart is opt-in
     assert_contains "$out" '^export EDITOR=vim VISUAL=vim$' && assert_contains "$out" 'setopt hist_ignore_space' &&
@@ -238,7 +238,7 @@ test_pwsh_profile() {
   out="$(render "$PS_PROFILE" "$WIN")" || { echo "  FAIL: render"; return 1; }
   printf '%s\n' "$out" > "$TMP/profile.ps1"
   pwsh_parses "$TMP/profile.ps1" || { echo "  FAIL: parse"; return 1; }
-  assert_contains "$out" 'starship init powershell' && assert_not_contains "$out" 'oh-my-posh' &&
+  assert_contains "$out" 'starship init powershell' && assert_contains "$out" 'STARSHIP_CONFIG = Join-Path \$HOME "\.config/starship\.toml"' && assert_not_contains "$out" 'oh-my-posh' &&
   assert_contains "$out" 'zoxide init powershell' && assert_contains "$out" "PSReadlineChordReverseHistory 'Ctrl\+r'" &&
   assert_contains "$out" "PSReadlineChordProvider 'Ctrl\+t'" && assert_contains "$out" 'local\.ps1' &&
   assert_contains "$out" 'function ggs \{ git status @args \}' &&

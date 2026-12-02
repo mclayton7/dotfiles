@@ -6,6 +6,6 @@ packages:
           git-delta, eza]          # git-delta and eza need Ubuntu 24.04+ / Debian 13+
   script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin
     - { name: starship,   url: "https://starship.rs/install.sh", args: ["-y", "-b", "~/.local/bin"] }
-  winget: [Git.Git, GitHub.GitLFS, GitHub.cli, twpayne.chezmoi, Microsoft.PowerShell, junegunn.fzf, ajeetdsouza.zoxide, sharkdp.fd, sharkdp.bat, BurntSushi.ripgrep.MSVC, Starship.Starship,
+  winget: [Git.Git, GitHub.GitLFS, GitHub.cli, twpayne.chezmoi, Microsoft.PowerShell, marlocarlo.psmux, junegunn.fzf, ajeetdsouza.zoxide, sharkdp.fd, sharkdp.bat, BurntSushi.ripgrep.MSVC, Starship.Starship,
           jqlang.jq, dandavison.delta, eza-community.eza, koalaman.shellcheck, tldr-pages.tlrc]   # Windows has its own tree; no htop
   psgallery: [PSFzf]
