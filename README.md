@@ -9,7 +9,7 @@ My shell, prompt, git, ssh, tmux and vim config for macOS, Linux, WSL and Window
 - **ssh**: a shared `~/.ssh/config` (agent, keychain on macOS, keep-alives) that includes your machine's `~/.ssh/config.local` first. Keys are never managed.
 - **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
-- **Shared everywhere:** one starship prompt with an OS icon (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
+- **Shared everywhere:** one starship prompt with an OS icon and per-platform colours (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
 
 ## Set up a new machine

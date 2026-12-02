@@ -165,7 +165,14 @@ test_zshrc() {
   assert_contains "$out" 'zsh-users/zsh-autosuggestions\.git' && assert_contains "$out" 'zsh-users/zsh-syntax-highlighting\.git' || return 1
   python3 -c 'import sys, tomllib; tomllib.loads(sys.stdin.read())' <<<"$out" || { echo "  FAIL: externals toml"; return 1; }
   out="$(render .chezmoiexternal.toml.tmpl "$WIN")"; assert_not_contains "$out" 'oh-my-zsh' || return 1
-  python3 -c 'import sys, tomllib; os = tomllib.load(open(sys.argv[1], "rb"))["os"]; assert not os["disabled"] and all(os["symbols"][k].strip() for k in ("Ubuntu", "Macos", "Windows"))' "$REPO/private_dot_config/starship.toml" || { echo "  FAIL: starship.toml"; return 1; }
+  for p in "$MAC" "$LINUX" "$WSL" "$WIN"; do
+    render private_dot_config/starship.toml.tmpl "$p" > "$TMP/starship.toml" &&
+    python3 -c 'import sys, json, re, tomllib
+raw = open(sys.argv[1], "rb").read().decode(); c = tomllib.loads(raw); os = c["os"]
+assert not os["disabled"] and all(os["symbols"][k].strip() for k in ("Ubuntu", "Macos", "Windows"))
+assert c["palette"] == json.loads(sys.argv[2])["os"]
+assert set(re.findall(r"seg_[a-z]+", raw)) == set(c["palettes"][c["palette"]])' "$TMP/starship.toml" "$p" || { echo "  FAIL: starship.toml $p"; return 1; }
+  done
 }
 
 # tmux_loads <file> — exit 0 if tmux sources the file without errors (isolated server).

@@ -1,15 +1,18 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# Colours per platform (palettes at the bottom). WSL counts as Linux.
+palette = '{{ .os }}'
+
 format = """
-[](#9A348E)\
+[](seg_os)\
 $os\
 $username\
-[](bg:#DA627D fg:#9A348E)\
+[](bg:seg_dir fg:seg_os)\
 $directory\
-[](fg:#DA627D bg:#FCA17D)\
+[](fg:seg_dir bg:seg_git)\
 $git_branch\
 $git_status\
-[](fg:#FCA17D bg:#86BBD8)\
+[](fg:seg_git bg:seg_lang)\
 $c\
 $elixir\
 $elm\
@@ -24,11 +27,11 @@ $bun\
 $nim\
 $rust\
 $scala\
-[](fg:#86BBD8 bg:#06969A)\
+[](fg:seg_lang bg:seg_docker)\
 $docker_context\
-[](fg:#06969A bg:#33658A)\
+[](fg:seg_docker bg:seg_time)\
 $time\
-[ ](fg:#33658A)\
+[ ](fg:seg_time)\
 $line_break\
 $character"""
 
@@ -37,15 +40,15 @@ $character"""
 
 [username]
 show_always = true
-style_user = "bg:#9A348E"
-style_root = "bg:#9A348E"
+style_user = "bg:seg_os"
+style_root = "bg:seg_os"
 format = '[$user ]($style)'
 disabled = false
 
 # Icon for the current operating system (Ubuntu, macOS, Windows, ...)
 [os]
 disabled = false
-style = "bg:#9A348E"
+style = "bg:seg_os"
 format = '[$symbol ]($style)'
 
 [os.symbols]
@@ -73,7 +76,7 @@ RedHatEnterprise = "󱄛"
 Pop = ""
 
 [directory]
-style = "bg:#DA627D"
+style = "bg:seg_dir"
 format = "[ $path ]($style)"
 truncation_length = 3
 truncation_symbol = "…/"
@@ -93,106 +96,133 @@ truncation_symbol = "…/"
 
 [c]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [cpp]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [docker_context]
 symbol = " "
-style = "bg:#06969A"
+style = "bg:seg_docker"
 format = '[ $symbol $context ]($style)'
 
 [elixir]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [elm]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [git_branch]
 symbol = ""
-style = "bg:#FCA17D"
+style = "bg:seg_git"
 format = '[ $symbol $branch ]($style)'
 
 [git_status]
-style = "bg:#FCA17D"
+style = "bg:seg_git"
 format = '[$all_status$ahead_behind ]($style)'
 
 [golang]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [gradle]
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [haskell]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [java]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [jj_bookmark]
 symbol = ""
-style = "bg:#FCA17D"
+style = "bg:seg_git"
 format = '[ $symbol $bookmark(@$remote)$diverged( \\(+$overflow_count others\\)) ]($style)'
 
 [jj_status]
-style = "bg:#FCA17D"
+style = "bg:seg_git"
 format = '[$all ]($style)'
 
 [julia]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [maven]
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [nodejs]
 symbol = ""
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [bun]
 symbol = ""
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [nim]
 symbol = "󰆥 "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [rust]
 symbol = ""
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [scala]
 symbol = " "
-style = "bg:#86BBD8"
+style = "bg:seg_lang"
 format = '[ $symbol ($version) ]($style)'
 
 [time]
 disabled = false
 time_format = "%R" # Hour:Minute Format
-style = "bg:#33658A"
+style = "bg:seg_time"
 format = '[ ♥ $time ]($style)'
 
 [character]
 success_symbol = '[❯](bold green)'
 error_symbol = '[❯](bold red)'
+
+# macOS: pastel
+[palettes.darwin]
+seg_os = '#9A348E'
+seg_dir = '#DA627D'
+seg_git = '#FCA17D'
+seg_lang = '#86BBD8'
+seg_docker = '#06969A'
+seg_time = '#33658A'
+
+# Linux / WSL: Ubuntu aubergine and orange
+[palettes.linux]
+seg_os = '#77216F'
+seg_dir = '#C7431D'
+seg_git = '#E95420'
+seg_lang = '#925A87'
+seg_docker = '#5E2750'
+seg_time = '#3B1032'
+
+# Windows: blues
+[palettes.windows]
+seg_os = '#00447C'
+seg_dir = '#0067B8'
+seg_git = '#0A84D6'
+seg_lang = '#3A96C9'
+seg_docker = '#007C89'
+seg_time = '#243A5E'
