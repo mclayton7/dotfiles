@@ -13,6 +13,11 @@ if (Test-Command vim) { $env:EDITOR = 'vim'; $env:VISUAL = 'vim' }
 # --- prompt (config: ~/.config/starship.toml) ---
 if (Test-Command starship) {
     $env:STARSHIP_CONFIG = Join-Path $HOME ".config/starship.toml"
+    # Prefer a per-user install (winget --scope user): an old machine-wide one comes first on PATH and needs admin to remove.
+    # Change PATH rather than call it by full path: `starship init` looks itself up on PATH.
+    $userStarship = Get-Command starship -All -CommandType Application |
+        Where-Object Source -like "$env:LOCALAPPDATA\*" | Select-Object -First 1
+    if ($userStarship) { $env:Path = (Split-Path $userStarship.Source) + ';' + $env:Path }
     Invoke-Expression (& starship init powershell)
 }
 
