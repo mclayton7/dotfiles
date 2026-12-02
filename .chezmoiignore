@@ -42,6 +42,7 @@ README.md
 05-ssh-config-local.ps1
 10-install-packages.ps1
 20-powershell-profile-stub.ps1
+25-windows-terminal-font.ps1
 30-enable-secrets-hook.ps1
 {{- end }}
 {{- if ne .os "darwin" }}

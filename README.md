@@ -9,7 +9,7 @@ My shell, prompt, git, ssh, tmux and vim config for macOS, Linux, WSL and Window
 - **ssh**: a shared `~/.ssh/config` (agent, keychain on macOS, keep-alives) that includes your machine's `~/.ssh/config.local` first. Keys are never managed.
 - **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
-- **Shared everywhere:** one starship prompt (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
+- **Shared everywhere:** one starship prompt with an OS icon (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
 
 ## Set up a new machine
@@ -27,7 +27,7 @@ chezmoi diff            # review what will change
 chezmoi apply -v
 ```
 
-Then set the font in iTerm2: Settings → Profiles → Text → Font → **MesloLGM Nerd Font**.
+Then set the font in iTerm2: Settings → Profiles → Text → Font → **CaskaydiaCove Nerd Font**.
 
 ### Linux / WSL (Debian or Ubuntu)
 
@@ -40,7 +40,7 @@ gh auth login && gh auth setup-git
 ~/.local/bin/chezmoi apply -v       # asks for your password once to make zsh your login shell
 ```
 
-On WSL, set the font in Windows Terminal instead (Settings → your Ubuntu profile → Appearance → Font face → MesloLGM Nerd Font).
+On WSL, the font comes from Windows Terminal on the Windows side. Run the [Windows setup](#windows-powershell-7) too and it's installed and selected for you. To do it by hand, install [CaskaydiaCove Nerd Font](https://www.nerdfonts.com/font-downloads) on Windows, then Settings → Defaults → Appearance → Font face → **CaskaydiaCove Nerd Font**.
 
 ### Windows (PowerShell 7)
 
@@ -53,16 +53,16 @@ chezmoi diff
 chezmoi apply -v
 ```
 
-Then set the font in Windows Terminal: Settings → PowerShell profile → Appearance → Font face → **MesloLGM Nerd Font**.
+`apply` installs **CaskaydiaCove Nerd Font** and makes it the Windows Terminal default for every profile, including WSL ones. Restart Windows Terminal afterwards. A profile where you chose a different non-Meslo font keeps it.
 
 PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts with `pwsh`.
 
 ### What `apply` does the first time
 
 1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
-2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile) to `~/.dotfiles-backup/<date>/`.
-3. Installs the core tools (git, gh, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and (on Windows) the Meslo Nerd Font for the current user: Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta` and `eza` aren't in apt and are reported as failed; everything still works without them.
-4. Writes the config files.
+2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`.
+3. Installs the core tools (git, gh, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta` and `eza` aren't in apt and are reported as failed; everything still works without them.
+4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
 
 ### Work machines
@@ -113,7 +113,7 @@ Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, 
 - `dot_*`, `private_dot_config/`, `private_dot_ssh/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
-- `run_*`: backup, ssh-config migration, install, PowerShell-profile and macOS-defaults scripts
+- `run_*`: backup, ssh-config migration, install, PowerShell-profile, Windows Terminal font and macOS-defaults scripts
 - `tests/run.sh`: renders every platform's config on one machine and checks it (needs `chezmoi`, `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
 - `.github/workflows/test.yml`: runs the tests on macOS and Ubuntu, and renders and parses the PowerShell templates on Windows
 - `docs/`: design and build plan

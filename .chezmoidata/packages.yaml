@@ -1,7 +1,7 @@
 # Core tools installed on every machine. Edit a list and `chezmoi apply` re-runs the installer.
 packages:
   brew:   [git, git-lfs, gh, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, starship, powershell, jq, git-delta, eza, shellcheck, tlrc, tree, htop]
-  casks:  [font-meslo-lg-nerd-font]
+  casks:  [font-caskaydia-cove-nerd-font]
   apt:    [git, git-lfs, gh, zsh, vim, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip, zoxide, jq, shellcheck, tldr, tree, htop,
           git-delta, eza]          # git-delta and eza need Ubuntu 24.04+ / Debian 13+
   script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin

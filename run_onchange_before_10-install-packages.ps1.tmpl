@@ -28,19 +28,19 @@ if ($env:OS -eq 'Windows_NT') {
 }
 
 # Nerd Font for starship glyphs, installed for this user only (no admin).
-# Then set it in Windows Terminal: Settings > Profile > Appearance > Font face > MesloLGM Nerd Font.
-function Install-MesloNerdFont {
+# run_onchange_after_25-windows-terminal-font.ps1 then selects it in Windows Terminal.
+function Install-CaskaydiaNerdFont {
     if ($env:OS -ne 'Windows_NT') { return $false }
     $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
-    if (Get-ChildItem $fontDir -Filter 'MesloLGMNerdFont-*.ttf' -ErrorAction SilentlyContinue) { return $true }
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("meslo-" + [guid]::NewGuid())
+    if (Get-ChildItem $fontDir -Filter 'CaskaydiaCoveNerdFont-*.ttf' -ErrorAction SilentlyContinue) { return $true }
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("cascadia-" + [guid]::NewGuid())
     try {
         New-Item -ItemType Directory -Force $tmp, $fontDir | Out-Null
-        Write-Host '[install] Meslo Nerd Font'
-        Invoke-WebRequest 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Meslo.zip' -OutFile "$tmp/Meslo.zip" -ErrorAction Stop
-        Expand-Archive "$tmp/Meslo.zip" -DestinationPath $tmp -Force
+        Write-Host '[install] CaskaydiaCove Nerd Font'
+        Invoke-WebRequest 'https://github.com/ryanoasis/nerd-fonts/releases/latest/download/CascadiaCode.zip' -OutFile "$tmp/CascadiaCode.zip" -ErrorAction Stop
+        Expand-Archive "$tmp/CascadiaCode.zip" -DestinationPath $tmp -Force
         $reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-        $fonts = @(Get-ChildItem $tmp -Filter 'MesloLGMNerdFont-*.ttf')
+        $fonts = @(Get-ChildItem $tmp -Filter 'CaskaydiaCoveNerdFont-*.ttf')
         if (-not $fonts.Count) { return $false }
         foreach ($f in $fonts) {
             $dest = Join-Path $fontDir $f.Name
@@ -54,7 +54,7 @@ function Install-MesloNerdFont {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
 }
-if (-not (Install-MesloNerdFont)) { $failed += 'Meslo Nerd Font' }
+if (-not (Install-CaskaydiaNerdFont)) { $failed += 'CaskaydiaCove Nerd Font' }
 
 if ($failed.Count) {
     Write-Host "[install] Failed: $($failed -join ', ')"

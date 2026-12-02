@@ -165,7 +165,7 @@ test_zshrc() {
   assert_contains "$out" 'zsh-users/zsh-autosuggestions\.git' && assert_contains "$out" 'zsh-users/zsh-syntax-highlighting\.git' || return 1
   python3 -c 'import sys, tomllib; tomllib.loads(sys.stdin.read())' <<<"$out" || { echo "  FAIL: externals toml"; return 1; }
   out="$(render .chezmoiexternal.toml.tmpl "$WIN")"; assert_not_contains "$out" 'oh-my-zsh' || return 1
-  python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$REPO/private_dot_config/starship.toml" || { echo "  FAIL: starship.toml"; return 1; }
+  python3 -c 'import sys, tomllib; os = tomllib.load(open(sys.argv[1], "rb"))["os"]; assert not os["disabled"] and all(os["symbols"][k].strip() for k in ("Ubuntu", "Macos", "Windows"))' "$REPO/private_dot_config/starship.toml" || { echo "  FAIL: starship.toml"; return 1; }
 }
 
 # tmux_loads <file> — exit 0 if tmux sources the file without errors (isolated server).
@@ -319,7 +319,7 @@ test_managed_per_os() {
   for x in '^00-backup\.sh$' '^10-install-packages\.sh$' '^\.zshrc$' '^\.zshenv$' '^\.zprofile$' '^\.tmux\.conf$' '^\.oh-my-zsh$'; do
     assert_contains "$m" "$x" && assert_contains "$l" "$x" && assert_not_contains "$w" "$x" || return 1
   done
-  for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^\.config/powershell/profile\.ps1$'; do
+  for x in '^00-backup\.ps1$' '^10-install-packages\.ps1$' '^20-powershell-profile-stub\.ps1$' '^25-windows-terminal-font\.ps1$' '^\.config/powershell/profile\.ps1$'; do
     assert_contains "$w" "$x" && assert_not_contains "$m" "$x" && assert_not_contains "$l" "$x" || return 1
   done
   for x in '^05-ssh-config-local\.sh$'; do
@@ -361,7 +361,7 @@ test_font_failure_reported() {    # font not installed (here: not Windows) -> fa
   local out
   render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win3.ps1"
   out="$(env -i HOME="$TMP" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win3.ps1" 2>&1)"
-  assert_contains "$out" 'Failed:.*Nerd Font'
+  assert_contains "$out" 'Failed:.*CaskaydiaCove Nerd Font'
 }
 
 test_more_secrets_ignored() {     # chezmoi add of other credential files must be refused
@@ -446,6 +446,40 @@ test_packages() {
     jq -e --arg x "$x" '.packages.brew | index($x)' <<<"$d" >/dev/null && jq -e --arg x "$x" '.packages.apt | index($x)' <<<"$d" >/dev/null || { echo "  FAIL: $x missing"; return 1; }
   done
   jq -e '[.packages.script[].name] | index("zoxide") | not' <<<"$d" >/dev/null || { echo "  FAIL: zoxide still from script"; return 1; }
+}
+
+test_windows_terminal_font() {    # sets only the font, keeps everything else, backs up, safe to re-run
+  local pwsh h="$TMP/wt" f s before out
+  pwsh="$(command -v pwsh)"; s="$TMP/wt.ps1"
+  f="$h/local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
+  render run_onchange_after_25-windows-terminal-font.ps1.tmpl "$WIN" > "$s" && pwsh_parses "$s" || { echo "  FAIL: render"; return 1; }
+  run_wt() { env HOME="$h" LOCALAPPDATA="$h/local" "$pwsh" -NoProfile -NonInteractive -File "$s" 2>&1; }
+  mkdir -p "$h"
+  out="$(run_wt)" || { echo "  FAIL: errored without Terminal: $out"; return 1; }
+  assert_contains "$out" 'No Windows Terminal settings' && [ ! -e "$f" ] || return 1
+  mkdir -p "$(dirname "$f")"
+  cat > "$f" <<'JSON'
+{
+    // comment
+    "copyOnSelect": false,
+    "actions": [ { "id": "User.paste", "command": "paste" } ],
+    "profiles": { "list": [
+        { "name": "a", "font": { "face": "MesloLGM Nerd Font", "size": 11 } },
+        { "name": "b", "font": { "face": "Consolas" } },
+        { "name": "c", "fontFace": "MesloLGM Nerd Font" }
+    ] }
+}
+JSON
+  run_wt >/dev/null || { echo "  FAIL: script errored"; return 1; }
+  jq -e '.profiles.defaults.font.face == "CaskaydiaCove Nerd Font" and .copyOnSelect == false
+    and (.actions | type == "array" and length == 1)
+    and .profiles.list[0].font == {"size": 11} and .profiles.list[1].font.face == "Consolas"
+    and (.profiles.list[2] | has("fontFace") | not)' "$f" >/dev/null || { echo "  FAIL: result: $(cat "$f")"; return 1; }
+  assert_contains "$(cat "$h"/.dotfiles-backup/*/windows-terminal-stable-settings.json)" '// comment' || return 1
+  before="$(cat "$f")"; out="$(run_wt)"
+  [ -z "$out" ] && [ "$(cat "$f")" = "$before" ] || { echo "  FAIL: second run not a no-op: $out"; return 1; }
+  echo '{ broken' > "$f"; out="$(run_wt)" || { echo "  FAIL: errored on bad JSON"; return 1; }
+  assert_contains "$out" 'Could not update' && [ "$(cat "$f")" = '{ broken' ]
 }
 
 # --- runner ---

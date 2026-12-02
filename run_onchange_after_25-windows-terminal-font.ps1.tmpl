@@ -1,0 +1,63 @@
+# Managed by chezmoi. Windows only.
+# Sets the Windows Terminal default font to CaskaydiaCove Nerd Font, for every profile (PowerShell, WSL, ...).
+# Only the font is changed: Terminal rewrites settings.json itself and its profile list differs per machine,
+# so the file isn't managed as a whole.
+# Re-runs when this script changes, or when a settings.json below first appears (Terminal creates it on first launch):
+{{- range list "Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState" "Packages/Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe/LocalState" "Microsoft/Windows Terminal" }}
+#   {{ . }}: {{ if stat (joinPath $.chezmoi.homeDir "AppData/Local" . "settings.json") }}present{{ else }}absent{{ end }}
+{{- end }}
+$ErrorActionPreference = 'Stop'
+$face = 'CaskaydiaCove Nerd Font'
+
+if (-not $env:LOCALAPPDATA) { exit 0 }
+
+function Add-ObjectProperty($object, $name) {
+    if ($null -eq $object.$name) { $object | Add-Member -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{}) -Force }
+}
+
+$found = $false
+$variants = [ordered]@{
+    stable     = 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'    # Store / winget
+    preview    = 'Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json'
+    unpackaged = 'Microsoft\Windows Terminal\settings.json'                                      # scoop, zip
+}
+foreach ($variant in $variants.Keys) {
+    $path = Join-Path $env:LOCALAPPDATA $variants[$variant]
+    if (-not (Test-Path $path)) { continue }
+    $found = $true
+    try {
+        $settings = Get-Content -Raw $path | ConvertFrom-Json
+        if ($settings -isnot [pscustomobject]) { throw 'not a JSON object' }
+        $before = ConvertTo-Json -InputObject $settings -Depth 100
+
+        # very old files have "profiles": [ ... ] instead of { "defaults": ..., "list": [ ... ] }
+        if ($settings.profiles -is [array]) { $settings.profiles = [pscustomobject]@{ list = $settings.profiles } }
+        Add-ObjectProperty $settings 'profiles'
+        Add-ObjectProperty $settings.profiles 'defaults'
+        $defaults = $settings.profiles.defaults
+        Add-ObjectProperty $defaults 'font'
+        $defaults.font | Add-Member -NotePropertyName face -NotePropertyValue $face -Force
+        $defaults.PSObject.Properties.Remove('fontFace')       # legacy spelling of font.face
+
+        # Earlier versions of these dotfiles said to pick Meslo per profile; that would override the default.
+        foreach ($p in @($settings.profiles.list)) {
+            if ($null -eq $p) { continue }
+            if ($p.fontFace -like 'MesloLG*') { $p.PSObject.Properties.Remove('fontFace') }
+            if ($p.font.face -like 'MesloLG*') { $p.font.PSObject.Properties.Remove('face') }
+        }
+
+        $after = ConvertTo-Json -InputObject $settings -Depth 100
+        if ($after -ceq $before) { continue }
+
+        $backup = Join-Path $HOME (".dotfiles-backup/" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        New-Item -ItemType Directory -Force $backup | Out-Null
+        Copy-Item $path (Join-Path $backup "windows-terminal-$variant-settings.json")
+        Set-Content -Path $path -Value $after -Encoding utf8
+        Write-Host "[terminal] Set font to $face in $path (backup in $backup)"
+    } catch {
+        Write-Host "[terminal] Could not update ${path}: $($_.Exception.Message)"
+        Write-Host "[terminal] Set it by hand: Settings > Defaults > Appearance > Font face > $face"
+    }
+}
+if (-not $found) { Write-Host "[terminal] No Windows Terminal settings yet. Open Windows Terminal once, then run 'chezmoi apply' again." }
+exit 0
