@@ -157,7 +157,7 @@ test_zshrc() {
   # tmux autostart when opted in: last real block, after .zshrc.local, skipped inside tmux and VS Code
   out="$(render dot_zshrc.tmpl '{"os":"linux","wsl":true,"tmux_autostart":true}')"
   printf '%s\n' "$out" > "$TMP/zshrc_tmux"; zsh -n "$TMP/zshrc_tmux" || { echo "  FAIL: syntax with tmux autostart"; return 1; }
-  assert_contains "$out" 'tmux new-session -A -s default' && assert_contains "$out" 'TERM_PROGRAM" != "vscode"' || return 1
+  assert_contains "$out" 'tmux new-session -A -s main' && assert_contains "$out" 'TERM_PROGRAM" != "vscode"' || return 1
   [ "$(grep -n 'tmux new-session' <<<"$out" | cut -d: -f1)" -gt "$(grep -n 'zshrc\.local' <<<"$out" | tail -1 | cut -d: -f1)" ] || { echo "  FAIL: tmux autostart before .zshrc.local"; return 1; }
   # zprofile
   out="$(render dot_zprofile.tmpl "$MAC")"; assert_contains "$out" '/opt/homebrew/bin/brew' || return 1
@@ -494,6 +494,49 @@ JSON
   [ -z "$out" ] && [ "$(cat "$f")" = "$before" ] || { echo "  FAIL: second run not a no-op: $out"; return 1; }
   echo '{ broken' > "$f"; out="$(run_wt)" || { echo "  FAIL: errored on bad JSON"; return 1; }
   assert_contains "$out" 'Could not update' && [ "$(cat "$f")" = '{ broken' ]
+}
+
+GHOSTTY="private_dot_config/ghostty/config.ghostty.tmpl"
+test_ghostty_config() {
+  local on off intel
+  on="$(render "$GHOSTTY" '{"os":"darwin","tmux_autostart":true,"chezmoi":{"arch":"arm64"}}')" || { echo "  FAIL: render"; return 1; }
+  assert_contains "$on" '^font-family = CaskaydiaCove Nerd Font Mono$' &&
+  assert_contains "$on" '^shell-integration-features = ssh-terminfo,ssh-env$' &&
+  assert_contains "$on" '^command = /opt/homebrew/bin/tmux new-session -A -s main$' || return 1
+  intel="$(render "$GHOSTTY" '{"os":"darwin","tmux_autostart":true,"chezmoi":{"arch":"amd64"}}')"
+  assert_contains "$intel" '^command = /usr/local/bin/tmux new-session -A -s main$' || return 1
+  off="$(render "$GHOSTTY" '{"os":"darwin","tmux_autostart":false}')"
+  assert_not_contains "$off" '^command' || return 1
+  assert_contains "$(managed_for "$MAC")" '^\.config/ghostty/config\.ghostty$' &&
+  assert_not_contains "$(managed_for "$LINUX")" 'ghostty' && assert_not_contains "$(managed_for "$WIN")" 'ghostty'
+}
+
+# Ghostty also reads ~/Library/Application Support, which would override the managed file: move it aside once.
+test_ghostty_migrate() {
+  local h="$TMP/ghhome" d s="$TMP/ghmig.sh"
+  d="$h/Library/Application Support/com.mitchellh.ghostty"
+  render run_once_before_06-ghostty-config.sh.tmpl "$MAC" > "$s" && bash -n "$s" || { echo "  FAIL: render"; return 1; }
+  mkdir -p "$d"; echo new > "$d/config.ghostty"; echo older > "$d/config.ghostty.bak"; echo legacy > "$d/config"
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$s" >/dev/null || { echo "  FAIL: script errored"; return 1; }
+  [ ! -e "$d/config.ghostty" ] && [ ! -e "$d/config.ghostty.bak" ] && [ ! -e "$d/config" ] || { echo "  FAIL: old config left behind"; return 1; }
+  [ "$(cat "$h"/.dotfiles-backup/*/ghostty/config.ghostty)" = new ] && [ "$(cat "$h"/.dotfiles-backup/*/ghostty/config.ghostty.bak)" = older ] &&
+  [ "$(cat "$h"/.dotfiles-backup/*/ghostty/config)" = legacy ] || { echo "  FAIL: backup missing"; return 1; }
+  rm -rf "$h"; mkdir -p "$h"
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$s" >/dev/null && [ ! -e "$h/.dotfiles-backup" ] || { echo "  FAIL: not a no-op without Ghostty"; return 1; }
+}
+
+# An app installed by hand must not make brew bundle fail; otherwise its cask is installed.
+test_install_existing_app() {
+  local fb="$TMP/brewbin" h="$TMP/brewhome" app="$TMP/Fake.app" out
+  mkdir -p "$fb" "$h"
+  printf '#!/bin/sh\ncase "$1" in list) exit ${BREW_HAS:-1};; bundle) for a in "$@"; do case "$a" in --file=*) cat "${a#--file=}";; esac; done;; esac\n' > "$fb/brew"; chmod +x "$fb/brew"
+  render "$INSTALL_SH" "{\"os\":\"darwin\",\"packages\":{\"brew\":[\"jq\"],\"casks\":[],\"apps\":[{\"cask\":\"fakeapp\",\"path\":\"$app\"}]}}" > "$TMP/i_app.sh" || { echo "  FAIL: render"; return 1; }
+  run_app() { env -i HOME="$h" PATH="$fb:/usr/bin:/bin" BREW_HAS="$1" bash "$TMP/i_app.sh" 2>&1; }
+  out="$(run_app 1)"; assert_contains "$out" '^cask "fakeapp"$' || return 1       # not installed
+  mkdir -p "$app"
+  out="$(run_app 1)"; assert_not_contains "$out" '^cask "fakeapp"$' || return 1   # installed by hand
+  out="$(run_app 0)"; assert_contains "$out" '^cask "fakeapp"$' || return 1       # installed by brew
+  jq -e '.packages.apps | map(.cask) | index("ghostty")' <<<"$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml data --format json)" >/dev/null || { echo "  FAIL: ghostty not in package list"; return 1; }
 }
 
 # --- runner ---

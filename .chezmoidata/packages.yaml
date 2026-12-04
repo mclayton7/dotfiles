@@ -2,6 +2,8 @@
 packages:
   brew:   [git, git-lfs, gh, glab, chezmoi, fzf, zoxide, fd, bat, ripgrep, tmux, starship, powershell, jq, git-delta, eza, shellcheck, tlrc, tree, htop]
   casks:  [font-caskaydia-cove-nerd-font]
+  apps:                        # macOS casks skipped if the app was already installed by hand
+    - { cask: ghostty, path: /Applications/Ghostty.app }
   apt:    [git, git-lfs, gh, glab, zsh, vim, fzf, fd-find, bat, ripgrep, tmux, curl, unzip, xclip, zoxide, jq, shellcheck, tldr, tree, htop,
           git-delta, eza]          # git-delta, eza and glab need Ubuntu 24.04+ / Debian 13+
   script:                      # Linux/WSL: not (well) packaged in apt; official installers into ~/.local/bin

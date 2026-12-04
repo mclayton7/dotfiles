@@ -49,4 +49,7 @@ README.md
 {{- end }}
 {{- if ne .os "darwin" }}
 40-macos-defaults.sh
+06-ghostty-config.sh
+.config/ghostty
+.config/ghostty/**
 {{- end }}

@@ -100,9 +100,9 @@ fi
 [ -f "$ZSH_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$ZSH_PLUGINS/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 {{- if get . "tmux_autostart" }}
 
-# --- tmux: attach to (or start) the "default" session; not inside tmux or VS Code ---
+# --- tmux: attach to (or start) the "main" session; not inside tmux or VS Code ---
 if [[ -z "$TMUX" && -n "$PS1" && "$TERM_PROGRAM" != "vscode" ]] && has tmux; then
-  tmux new-session -A -s default
+  tmux new-session -A -s main
 fi
 {{- end }}
 true
