@@ -34,9 +34,18 @@ ZSH_PLUGINS="$HOME/.local/share/zsh-plugins"
 {{- end }}
 
 # --- fzf: Ctrl+R history, Ctrl+T files, Alt+C cd ---
-export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+{{- if .wsl }}
+# WSL: stay on the Linux filesystem; don't walk (or follow symlinks) into /mnt/c and other Windows drives
+_fd_opts='--hidden --follow --exclude .git --one-file-system --exclude /mnt'
+{{- else }}
+_fd_opts='--hidden --follow --exclude .git'
+{{- end }}
+export FZF_DEFAULT_COMMAND="fd --type f $_fd_opts"
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+export FZF_ALT_C_COMMAND="fd --type d $_fd_opts"
+# `**<Tab>` completion: use fd (same filters) rather than fzf's built-in walker
+_fzf_compgen_path() { fd ${=_fd_opts} . "$1" }
+_fzf_compgen_dir()  { fd --type d ${=_fd_opts} . "$1" }
 export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border'
 export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:300 {}'"
 export FZF_ALT_C_OPTS="--preview 'ls -la {}'"
@@ -51,7 +60,7 @@ fi
 
 # --- zoxide: z <dir>, zi to pick ---
 {{- if .wsl }}
-export _ZO_EXCLUDE_DIRS='/mnt/*'             # don't remember slow Windows-drive paths
+export _ZO_EXCLUDE_DIRS="$HOME:/mnt:/mnt/*"  # don't remember slow Windows-drive paths ($HOME is zoxide's default)
 {{- end }}
 has zoxide && eval "$(zoxide init zsh)"
 
