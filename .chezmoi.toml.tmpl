@@ -7,6 +7,7 @@
 {{- else -}}
 {{-   $email = promptStringOnce . "email_personal" "Personal email (for git)" -}}
 {{- end -}}
+{{- $gitlab := promptStringOnce . "gitlab_hosts" "Self-hosted GitLab hosts for git over HTTPS (space-separated; blank for none)" -}}
 {{- $tmux := false -}}
 {{- if ne .chezmoi.os "windows" -}}
 {{-   $tmux = promptBoolOnce . "tmux_autostart" "Start or attach tmux in every new shell" -}}
@@ -28,6 +29,7 @@ sourceDir = {{ .chezmoi.sourceDir | quote }}
     email_personal = {{ $email | quote }}
 {{- end }}
     tmux_autostart = {{ $tmux }}
+    gitlab_hosts = {{ $gitlab | quote }}
     # Templates branch on these instead of .chezmoi.os so tests can render any platform.
     os = {{ .chezmoi.os | quote }}
     wsl = {{ $wsl }}

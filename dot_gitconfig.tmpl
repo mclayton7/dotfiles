@@ -47,14 +47,7 @@
 	diffFilter = "if command -v delta >/dev/null 2>&1; then delta --color-only; else cat; fi"
 [delta]
 	navigate = true
-# GitHub over HTTPS uses gh's token on every OS (what `gh auth setup-git` would write,
-# kept here because chezmoi apply overwrites this file).
-[credential "https://github.com"]
-	helper =
-	helper = !gh auth git-credential
-[credential "https://gist.github.com"]
-	helper =
-	helper = !gh auth git-credential
+# The generic helper must come first: the empty `helper =` below only clears helpers listed before it.
 {{- if eq .os "darwin" }}
 [credential]
 	helper = osxkeychain
@@ -64,6 +57,22 @@
 {{- else if .wsl }}
 [credential]
 	helper = /mnt/c/Program\\ Files/Git/mingw64/bin/git-credential-manager.exe
+{{- end }}
+# GitHub over HTTPS uses gh's token on every OS (what `gh auth setup-git` would write,
+# kept here because chezmoi apply overwrites this file).
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+{{- range get . "gitlab_hosts" | toString | replace "," " " | splitList " " }}
+{{- if . }}
+# Self-hosted GitLab over HTTPS uses glab's token (sign in with `glab auth login --hostname {{ . }}`).
+[credential "https://{{ . }}"]
+	helper =
+	helper = !glab auth git-credential
+{{- end }}
 {{- end }}
 [include]
 	path = ~/.gitconfig.local

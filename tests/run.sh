@@ -7,18 +7,19 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 test_config_data() {
   local out
   out="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --init \
-    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=true,Start or attach tmux in every new shell=true" \
+    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x,Self-hosted GitLab hosts for git over HTTPS (space-separated; blank for none)=gitlab.example.com" --promptBool "Is this a work machine=true,Start or attach tmux in every new shell=true" \
     < "$REPO/.chezmoi.toml.tmpl")" || { echo "  FAIL: render error"; return 1; }
   assert_contains "$out" 'email = "w@x"' &&
   assert_contains "$out" 'work = true' &&
   assert_contains "$out" 'os = "(darwin|linux)"' &&
   assert_contains "$out" 'wsl = (true|false)' &&
   assert_contains "$out" 'tmux_autostart = true' &&
+  assert_contains "$out" 'gitlab_hosts = "gitlab.example.com"' &&
   assert_contains "$out" "^sourceDir = \"$REPO\"" || return 1
   # .ps1 scripts must run under PowerShell 7 (pwsh), not Windows PowerShell 5.1
   assert_contains "$out" '^\[interpreters\.ps1\]' && assert_contains "$out" 'command = "pwsh"' || return 1
   out="$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml execute-template --init \
-    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x" --promptBool "Is this a work machine=false,Start or attach tmux in every new shell=false" \
+    --promptString "Your full name (for git)=A,Personal email (for git)=p@x,Work email (for git)=w@x,Self-hosted GitLab hosts for git over HTTPS (space-separated; blank for none)=gitlab.example.com" --promptBool "Is this a work machine=false,Start or attach tmux in every new shell=false" \
     < "$REPO/.chezmoi.toml.tmpl")"
   assert_contains "$out" 'email = "p@x"' && assert_contains "$out" 'work = false' && assert_contains "$out" 'tmux_autostart = false'
 }
@@ -91,7 +92,17 @@ test_gitconfig() {
   for p in "$MAC" "$LINUX" "$WSL" "$WIN"; do
     render dot_gitconfig.tmpl "$p" > "$TMP/gitconfig"
     [ "$(git config -f "$TMP/gitconfig" --get-all credential.https://github.com.helper | tail -1)" = "!gh auth git-credential" ] || { echo "  FAIL: gh helper $p"; return 1; }
+    # a generic helper listed after the per-host reset would be added back for GitHub
+    ! git config -f "$TMP/gitconfig" --name-only --get-regexp '^credential\..*helper$' | sed '1d' | grep -qx credential.helper || { echo "  FAIL: generic helper after gh $p"; return 1; }
   done
+  # optional self-hosted GitLab hosts go through glab; absent or blank adds nothing
+  render dot_gitconfig.tmpl '{"os":"linux","wsl":true,"gitlab_hosts":"a.example.com, b.example.com  c.example.com"}' > "$TMP/gitconfig"
+  for p in a b c; do
+    [ "$(git config -f "$TMP/gitconfig" --get-all "credential.https://$p.example.com.helper" | tail -1)" = "!glab auth git-credential" ] || { echo "  FAIL: glab helper $p"; return 1; }
+  done
+  [ "$(grep -c '^\[credential "https://' "$TMP/gitconfig")" = "5" ] || { echo "  FAIL: extra credential sections"; return 1; }
+  assert_not_contains "$(render dot_gitconfig.tmpl "$WSL")" "glab" || return 1
+  assert_not_contains "$(render dot_gitconfig.tmpl '{"os":"linux","wsl":true,"gitlab_hosts":""}')" "glab" || return 1
   [ "$(gitcfg "$MAC" pull.ff)" = "only" ] && [ "$(gitcfg "$MAC" fetch.prune)" = "true" ] &&
   [ "$(gitcfg "$MAC" merge.conflictStyle)" = "zdiff3" ] && [ "$(gitcfg "$MAC" rerere.enabled)" = "true" ] &&
   [ "$(gitcfg "$MAC" gpg.format)" = "ssh" ] || { echo "  FAIL: git defaults"; return 1; }

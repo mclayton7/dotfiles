@@ -70,6 +70,10 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 
 If your company doesn't allow signing in to a personal GitHub account, make this repo public (it holds no secrets or company details) and run `chezmoi init https://github.com/mclayton7/dotfiles.git` without `gh auth`.
 
+### Self-hosted GitLab
+
+`chezmoi init` asks for optional self-hosted GitLab hosts (hostnames only, no `https://`, separated by spaces or commas). They are stored only in the local `chezmoi.toml`. Git over HTTPS to those hosts uses `glab`'s token: on each host, create a token with the `api` and `write_repository` scopes, then run `glab auth login --hostname <host>`. On a machine that was set up earlier, run `chezmoi init` and then `chezmoi apply` to be asked. To change the list later, edit `gitlab_hosts` in `chezmoi.toml` and run `chezmoi apply`.
+
 ## Day-to-day
 
 | Task | Command |
