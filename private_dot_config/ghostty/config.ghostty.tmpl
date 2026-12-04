@@ -1,0 +1,10 @@
+# Managed by chezmoi — edit with `chezmoi edit ~/.config/ghostty/config.ghostty`.
+font-family = CaskaydiaCove Nerd Font Mono
+
+# Copy Ghostty's terminfo to hosts you ssh into, and forward terminal environment variables
+shell-integration-features = ssh-terminfo,ssh-env
+{{- if get . "tmux_autostart" }}
+
+# Always start inside tmux: attach to the "main" session, or create it
+command = {{ if eq .chezmoi.arch "amd64" }}/usr/local{{ else }}/opt/homebrew{{ end }}/bin/tmux new-session -A -s main
+{{- end }}

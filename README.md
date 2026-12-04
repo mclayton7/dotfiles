@@ -3,6 +3,7 @@
 My shell, prompt, git, ssh, tmux (and psmux on Windows) and vim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
 - **vim**: plugin-free `.vimrc` (system clipboard, persistent undo, space as leader); git uses vim as its editor.
+- **Ghostty** (macOS): CaskaydiaCove Nerd Font, ssh integration, and (if you chose tmux autostart) opens straight into tmux.
 - **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship, autosuggestions and syntax highlighting; optional tmux autostart.
 - **git**: delta for diffs (when installed), `pull --ff-only`, prune on fetch, rerere, zdiff3 conflicts (needs git 2.35+), gh for GitHub HTTPS auth on every OS.
 - **tmux**: no Esc delay, truecolor, windows numbered from 1, splits open in the current directory.
@@ -14,7 +15,7 @@ My shell, prompt, git, ssh, tmux (and psmux on Windows) and vim config for macOS
 
 ## Set up a new machine
 
-The repo is private, so sign in to GitHub first. On first `init`, chezmoi asks for your name, whether this is a work machine, the matching email, and (macOS/Linux only) whether every new shell should start or attach a tmux session called `default` (skipped in VS Code terminals). Answers stay in the machine's local `~/.config/chezmoi/chezmoi.toml`.
+The repo is private, so sign in to GitHub first. On first `init`, chezmoi asks for your name, whether this is a work machine, the matching email, and (macOS/Linux only) whether every new shell should start or attach a tmux session called `main` (skipped in VS Code terminals). Answers stay in the machine's local `~/.config/chezmoi/chezmoi.toml`.
 
 ### macOS
 
@@ -27,7 +28,7 @@ chezmoi diff            # review what will change
 chezmoi apply -v
 ```
 
-Then set the font in iTerm2: Settings → Profiles → Text → Font → **CaskaydiaCove Nerd Font**.
+Then open Ghostty: `apply` installs it (unless you already have) and configures the font. If you also use iTerm2, set its font in Settings → Profiles → Text → Font → **CaskaydiaCove Nerd Font**.
 
 ### Linux / WSL (Debian or Ubuntu)
 
@@ -60,7 +61,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 ### What `apply` does the first time
 
 1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
-2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`.
+2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`. On macOS, any Ghostty config in `~/Library/Application Support/com.mitchellh.ghostty/` is moved there too, so it can't override the managed one.
 3. Installs the core tools (git, gh, glab, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta`, `eza` and `glab` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
@@ -113,7 +114,7 @@ Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, 
 - `dot_*`, `private_dot_config/`, `private_dot_ssh/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
-- `run_*`: backup, ssh-config migration, install, PowerShell-profile, Windows Terminal font and macOS-defaults scripts
+- `run_*`: backup, ssh-config and Ghostty-config migration, install, PowerShell-profile, Windows Terminal font and macOS-defaults scripts
 - `tests/run.sh`: renders every platform's config on one machine and checks it (needs `chezmoi`, `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
 - `.github/workflows/test.yml`: runs the tests on macOS and Ubuntu, and renders and parses the PowerShell templates on Windows
 - `docs/`: design and build plan

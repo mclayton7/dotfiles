@@ -19,6 +19,12 @@ brew {{ . | quote }}
 cask {{ . | quote }}
 {{- end }}
 BREWFILE
+{{- range .packages.apps }}
+  # brew refuses to install over an app it doesn't manage
+  if [ ! -d {{ .path | quote }} ] || brew list --cask {{ .cask | quote }} >/dev/null 2>&1; then
+    echo {{ printf "cask %q" .cask | squote }} >> "$brewfile"
+  fi
+{{- end }}
   note "brew bundle"
   brew bundle --file="$brewfile" --no-upgrade || failed+=("brew bundle")
   rm -f "$brewfile"

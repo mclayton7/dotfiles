@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. macOS only, runs once per machine.
+# Ghostty also reads ~/Library/Application Support, which would override the managed
+# ~/.config/ghostty/config.ghostty, so move any config found there into the backup folder.
+set -u
+src="$HOME/Library/Application Support/com.mitchellh.ghostty"
+dest="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)/ghostty"
+for f in config config.ghostty config.ghostty.bak; do
+  if [ -f "$src/$f" ]; then
+    mkdir -p "$dest" && mv "$src/$f" "$dest/" && echo "[ghostty] $f -> $dest/"
+  fi
+done
+exit 0
