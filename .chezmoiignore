@@ -26,6 +26,12 @@ README.md
 .pypirc
 .git-credentials
 
+# Claude Code config only where Claude Code is installed (same check as 35-claude-settings).
+{{- if not (or (lookPath "claude") (stat (joinPath .chezmoi.homeDir ".claude"))) }}
+.claude
+.claude/**
+{{- end }}
+
 # Per-OS exclusions. Scripts are matched by target name (source name minus run_*_ prefixes and .tmpl).
 {{- if eq .os "windows" }}
 .zshrc
@@ -37,6 +43,7 @@ README.md
 05-ssh-config-local.sh
 10-install-packages.sh
 30-enable-secrets-hook.sh
+35-claude-settings.sh
 {{- else }}
 .config/powershell
 .config/powershell/**
@@ -46,6 +53,7 @@ README.md
 20-powershell-profile-stub.ps1
 25-windows-terminal-font.ps1
 30-enable-secrets-hook.ps1
+35-claude-settings.ps1
 {{- end }}
 {{- if ne .os "darwin" }}
 40-macos-defaults.sh

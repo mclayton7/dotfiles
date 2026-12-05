@@ -550,6 +550,49 @@ test_install_existing_app() {
   jq -e '.packages.apps | map(.cask) | index("ghostty")' <<<"$(chezmoi --source "$REPO" --config "$EMPTY_CFG" --config-format toml data --format json)" >/dev/null || { echo "  FAIL: ghostty not in package list"; return 1; }
 }
 
+# Claude Code: attribution turned off only where Claude is installed; other settings kept
+CLAUDE_SH="run_onchange_after_35-claude-settings.sh.tmpl"
+CLAUDE_PS="run_onchange_after_35-claude-settings.ps1.tmpl"
+
+test_claude_settings() {
+  local h="$TMP/claudehome" f out m w
+  check() {   # check <settings-file>: attribution off, other keys kept
+    jq -e '.attribution == {"commit":"","pr":"","sessionUrl":false} and .theme == "dark" and .statusLine.command == "bash ~/.claude/statusline.sh"' "$1" >/dev/null
+  }
+  # bash: no Claude -> nothing created
+  mkdir -p "$h"
+  render "$CLAUDE_SH" "$MAC" > "$TMP/c.sh" || { echo "  FAIL: render"; return 1; }
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh" >/dev/null || { echo "  FAIL: sh errored"; return 1; }
+  [ ! -e "$h/.claude" ] || { echo "  FAIL: created ~/.claude without Claude installed"; return 1; }
+  # bash: existing settings merged, other keys kept, backup made; second run is quiet
+  mkdir -p "$h/.claude"; f="$h/.claude/settings.json"
+  echo '{"theme":"dark","attribution":{"commit":"x"}}' > "$f"
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh" >/dev/null || { echo "  FAIL: sh errored"; return 1; }
+  check "$f" || { echo "  FAIL: sh result: $(cat "$f")"; return 1; }
+  ls "$h"/.dotfiles-backup/*/claude-settings.json >/dev/null 2>&1 || { echo "  FAIL: no backup"; return 1; }
+  out="$(env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh")"; [ -z "$out" ] || { echo "  FAIL: rerun printed: $out"; return 1; }
+  # bash: invalid JSON left alone
+  echo '{nope' > "$f"; env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh" >/dev/null
+  [ "$(cat "$f")" = '{nope' ] || { echo "  FAIL: invalid JSON overwritten"; return 1; }
+  # ~/.claude/statusline.sh is applied only once Claude Code is there (claude on PATH or ~/.claude exists)
+  local ch="$TMP/claudeabsent"; mkdir -p "$ch"   # PATH without claude; chezmoi by full path
+  out="$(env HOME="$ch" PATH=/usr/bin:/bin "$(command -v chezmoi)" --source "$REPO" --config "$EMPTY_CFG" --config-format toml --destination "$ch" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" managed)"
+  assert_not_contains "$out" '^\.claude' || return 1
+  mkdir -p "$ch/.claude"
+  out="$(env HOME="$ch" PATH=/usr/bin:/bin "$(command -v chezmoi)" --source "$REPO" --config "$EMPTY_CFG" --config-format toml --destination "$ch" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" managed)"
+  assert_contains "$out" '^\.claude/statusline\.sh$' || return 1
+  m="$(managed_for "$MAC")"; w="$(managed_for "$WIN")"
+  assert_contains "$m" '^35-claude-settings\.sh$' && assert_not_contains "$m" '^35-claude-settings\.ps1$' &&
+  assert_contains "$w" '^35-claude-settings\.ps1$' && assert_not_contains "$w" '^35-claude-settings\.sh$' || return 1
+  # pwsh: same merge
+  render "$CLAUDE_PS" "$WIN" > "$TMP/c.ps1" && pwsh_parses "$TMP/c.ps1" || { echo "  FAIL: ps1 parse"; return 1; }
+  echo '{"theme":"dark","attribution":{"commit":"x"}}' > "$f"
+  env HOME="$h" "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/c.ps1" >/dev/null || { echo "  FAIL: ps1 errored"; return 1; }
+  check "$f" || { echo "  FAIL: ps1 result: $(cat "$f")"; return 1; }
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"

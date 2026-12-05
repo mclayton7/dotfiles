@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. If Claude Code is installed, turns off the "Co-Authored-By: Claude" trailer and
+# "Generated with Claude Code" footer it adds to commits and PRs, and uses the managed ~/.claude/statusline.sh.
+# Only those keys are set: Claude Code rewrites settings.json itself, so the file isn't managed as a whole.
+# Re-runs when this script changes, or when Claude Code first appears on this machine:
+#   claude: {{ if or (lookPath "claude") (stat (joinPath .chezmoi.homeDir ".claude")) }}present{{ else }}absent{{ end }}
+set -u
+dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+if ! command -v claude >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/claude" ] && [ ! -d "$dir" ]; then
+  exit 0                                    # Claude Code not installed: nothing to do
+fi
+if ! command -v jq >/dev/null 2>&1; then
+  echo "[claude] jq not found; set \"attribution\": {\"commit\": \"\", \"pr\": \"\"} in $dir/settings.json by hand"
+  exit 0
+fi
+file="$dir/settings.json"
+mkdir -p "$dir"
+[ -s "$file" ] || echo '{}' > "$file"
+patch='{"attribution":{"commit":"","pr":"","sessionUrl":false},"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}'
+if ! new="$(jq --argjson p "$patch" 'if type == "object" then . * $p else error("not a JSON object") end' "$file" 2>/dev/null)"; then
+  echo "[claude] Could not read $file as JSON; set \"attribution\": {\"commit\": \"\", \"pr\": \"\"} by hand"
+  exit 0
+fi
+if [ "$new" != "$(jq . "$file")" ]; then
+  backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$backup" && cp "$file" "$backup/claude-settings.json"
+  printf '%s\n' "$new" > "$file.tmp" && mv "$file.tmp" "$file"
+  echo "[claude] Set attribution and status line in $file (backup in $backup)"
+fi
+exit 0

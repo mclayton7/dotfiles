@@ -10,6 +10,7 @@ My shell, prompt, git, ssh, tmux (and psmux on Windows) and vim config for macOS
 - **ssh**: a shared `~/.ssh/config` (agent, keychain on macOS, keep-alives) that includes your machine's `~/.ssh/config.local` first. Keys are never managed.
 - **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
+- **Claude Code** (only where it's installed): no `Co-Authored-By`/"Generated with Claude Code" attribution in commits and PRs, and a shared status line (`~/.claude/statusline.sh`: model, folder, branch, context use, 5-hour and weekly limits; needs jq, and Git Bash on Windows).
 - **Shared everywhere:** one starship prompt with an OS icon and per-platform colours (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
 
@@ -65,6 +66,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 3. Installs the core tools (git, gh, glab, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta`, `eza` and `glab` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
+6. If Claude Code is installed (`claude` on PATH or `~/.claude` exists), sets `attribution` and `statusLine` in `~/.claude/settings.json`, keeping everything else in it (backup in `~/.dotfiles-backup/`). Install Claude Code later and the next `apply` does it.
 
 ### Work machines
 
@@ -118,7 +120,8 @@ Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, 
 - `dot_*`, `private_dot_config/`, `private_dot_ssh/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
-- `run_*`: backup, ssh-config and Ghostty-config migration, install, PowerShell-profile, Windows Terminal font and macOS-defaults scripts
+- `dot_claude/`: Claude Code status line
+- `run_*`: backup, ssh-config and Ghostty-config migration, install, PowerShell-profile, Windows Terminal font, Claude Code settings and macOS-defaults scripts
 - `tests/run.sh`: renders every platform's config on one machine and checks it (needs `chezmoi`, `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
 - `.github/workflows/test.yml`: runs the tests on macOS and Ubuntu, and renders and parses the PowerShell templates on Windows
 - `docs/`: design and build plan
