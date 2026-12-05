@@ -31,6 +31,11 @@ README.md
 .claude
 .claude/**
 {{- end }}
+# Copilot CLI config only where it's installed (same check as 36-copilot-settings).
+{{- if not (or (lookPath "copilot") (stat (joinPath .chezmoi.homeDir ".copilot"))) }}
+.copilot
+.copilot/**
+{{- end }}
 
 # Per-OS exclusions. Scripts are matched by target name (source name minus run_*_ prefixes and .tmpl).
 {{- if eq .os "windows" }}
@@ -44,6 +49,7 @@ README.md
 10-install-packages.sh
 30-enable-secrets-hook.sh
 35-claude-settings.sh
+36-copilot-settings.sh
 {{- else }}
 .config/powershell
 .config/powershell/**
@@ -54,6 +60,7 @@ README.md
 25-windows-terminal-font.ps1
 30-enable-secrets-hook.ps1
 35-claude-settings.ps1
+36-copilot-settings.ps1
 {{- end }}
 {{- if ne .os "darwin" }}
 40-macos-defaults.sh

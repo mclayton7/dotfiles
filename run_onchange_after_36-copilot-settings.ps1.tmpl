@@ -1,0 +1,37 @@
+# Managed by chezmoi. Windows only. If GitHub Copilot CLI is installed, stops it adding a "Co-authored-by: Copilot"
+# trailer to commits and shows plan usage (quota) in its footer.
+# Only those keys are set: Copilot rewrites settings.json itself, so the file isn't managed as a whole.
+# Re-runs when this script changes, or when Copilot CLI first appears on this machine:
+#   copilot: {{ if or (lookPath "copilot") (stat (joinPath .chezmoi.homeDir ".copilot")) }}present{{ else }}absent{{ end }}
+$ErrorActionPreference = 'Stop'
+$dir = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME '.copilot' }
+if (-not (Get-Command copilot -ErrorAction SilentlyContinue) -and -not (Test-Path $dir)) { exit 0 }
+
+$file = Join-Path $dir 'settings.json'
+try {
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $raw = if (Test-Path $file) { Get-Content -Raw $file } else { '' }
+    $settings = if ($raw -and $raw.Trim()) { $raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+    if ($settings -isnot [pscustomobject]) { throw 'not a JSON object' }
+    $before = ConvertTo-Json -InputObject $settings -Depth 100
+
+    $settings | Add-Member -NotePropertyName includeCoAuthoredBy -NotePropertyValue $false -Force
+    if ($settings.footer -isnot [pscustomobject]) {
+        $settings | Add-Member -NotePropertyName footer -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    $settings.footer | Add-Member -NotePropertyName showQuota -NotePropertyValue $true -Force
+
+    $after = ConvertTo-Json -InputObject $settings -Depth 100
+    if ($after -ceq $before) { exit 0 }
+    if (Test-Path $file) {
+        $backup = Join-Path $HOME (".dotfiles-backup/" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        New-Item -ItemType Directory -Force $backup | Out-Null
+        Copy-Item $file (Join-Path $backup 'copilot-settings.json')
+    }
+    Set-Content -Path $file -Value $after -Encoding utf8NoBOM
+    Write-Host "[copilot] Turned off Co-authored-by and turned on the quota footer in $file"
+} catch {
+    Write-Host "[copilot] Could not update ${file}: $($_.Exception.Message)"
+    Write-Host '[copilot] Run: copilot config includeCoAuthoredBy false'
+}
+exit 0

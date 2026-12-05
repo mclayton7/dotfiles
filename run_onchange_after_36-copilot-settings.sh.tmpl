@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Managed by chezmoi. If GitHub Copilot CLI is installed, stops it adding a "Co-authored-by: Copilot" trailer
+# to commits and shows plan usage (quota) in its footer.
+# Only those keys are set: Copilot rewrites settings.json itself, so the file isn't managed as a whole.
+# Re-runs when this script changes, or when Copilot CLI first appears on this machine:
+#   copilot: {{ if or (lookPath "copilot") (stat (joinPath .chezmoi.homeDir ".copilot")) }}present{{ else }}absent{{ end }}
+set -u
+dir="${COPILOT_HOME:-$HOME/.copilot}"
+if ! command -v copilot >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/copilot" ] && [ ! -d "$dir" ]; then
+  exit 0                                    # Copilot CLI not installed: nothing to do
+fi
+if ! command -v jq >/dev/null 2>&1; then
+  echo "[copilot] jq not found; run: copilot config includeCoAuthoredBy false"
+  exit 0
+fi
+file="$dir/settings.json"
+mkdir -p "$dir"
+[ -s "$file" ] || echo '{}' > "$file"
+patch='{"includeCoAuthoredBy":false,"footer":{"showQuota":true}}'
+if ! new="$(jq --argjson p "$patch" 'if type == "object" then . * $p else error("not a JSON object") end' "$file" 2>/dev/null)"; then
+  echo "[copilot] Could not read $file as JSON; run: copilot config includeCoAuthoredBy false"
+  exit 0
+fi
+if [ "$new" != "$(jq . "$file")" ]; then
+  backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$backup" && cp "$file" "$backup/copilot-settings.json"
+  printf '%s\n' "$new" > "$file.tmp" && mv "$file.tmp" "$file"
+  echo "[copilot] Turned off Co-authored-by and turned on the quota footer in $file (backup in $backup)"
+fi
+exit 0

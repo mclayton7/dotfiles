@@ -593,6 +593,46 @@ test_claude_settings() {
   check "$f" || { echo "  FAIL: ps1 result: $(cat "$f")"; return 1; }
 }
 
+# Copilot CLI: no Co-authored-by, quota in footer, only where Copilot is installed; other settings kept
+COPILOT_SH="run_onchange_after_36-copilot-settings.sh.tmpl"
+COPILOT_PS="run_onchange_after_36-copilot-settings.ps1.tmpl"
+
+test_copilot_settings() {
+  local h="$TMP/copilothome" f out m w ch="$TMP/copilotabsent"
+  check() {   # check <settings-file>
+    jq -e '.includeCoAuthoredBy == false and .footer == {"showQuota":true,"showBranch":false} and .theme == "dark"' "$1" >/dev/null
+  }
+  mkdir -p "$h"
+  render "$COPILOT_SH" "$MAC" > "$TMP/cp.sh" || { echo "  FAIL: render"; return 1; }
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cp.sh" >/dev/null || { echo "  FAIL: sh errored"; return 1; }
+  [ ! -e "$h/.copilot" ] || { echo "  FAIL: created ~/.copilot without Copilot installed"; return 1; }
+  mkdir -p "$h/.copilot"; f="$h/.copilot/settings.json"
+  echo '{"theme":"dark","includeCoAuthoredBy":true,"footer":{"showBranch":false}}' > "$f"
+  env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cp.sh" >/dev/null || { echo "  FAIL: sh errored"; return 1; }
+  check "$f" || { echo "  FAIL: sh result: $(cat "$f")"; return 1; }
+  ls "$h"/.dotfiles-backup/*/copilot-settings.json >/dev/null 2>&1 || { echo "  FAIL: no backup"; return 1; }
+  out="$(env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cp.sh")"; [ -z "$out" ] || { echo "  FAIL: rerun printed: $out"; return 1; }
+  echo '{nope' > "$f"; env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cp.sh" >/dev/null
+  [ "$(cat "$f")" = '{nope' ] || { echo "  FAIL: invalid JSON overwritten"; return 1; }
+  # ~/.copilot/copilot-instructions.md is applied only once Copilot CLI is there
+  mkdir -p "$ch"
+  out="$(env HOME="$ch" PATH=/usr/bin:/bin "$(command -v chezmoi)" --source "$REPO" --config "$EMPTY_CFG" --config-format toml --destination "$ch" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" managed)"
+  assert_contains "$out" '^\.gitconfig$' && assert_not_contains "$out" '^\.copilot' || return 1
+  mkdir -p "$ch/.copilot"
+  out="$(env HOME="$ch" PATH=/usr/bin:/bin "$(command -v chezmoi)" --source "$REPO" --config "$EMPTY_CFG" --config-format toml --destination "$ch" \
+    --override-data "$(jq -cn --argjson a "$DEFAULT_DATA" --argjson b "$MAC" '$a*$b')" managed)"
+  assert_contains "$out" '^\.copilot/copilot-instructions\.md$' || return 1
+  m="$(managed_for "$MAC")"; w="$(managed_for "$WIN")"
+  assert_contains "$m" '^36-copilot-settings\.sh$' && assert_not_contains "$m" '^36-copilot-settings\.ps1$' &&
+  assert_contains "$w" '^36-copilot-settings\.ps1$' && assert_not_contains "$w" '^36-copilot-settings\.sh$' || return 1
+  # pwsh: same merge
+  render "$COPILOT_PS" "$WIN" > "$TMP/cp.ps1" && pwsh_parses "$TMP/cp.ps1" || { echo "  FAIL: ps1 parse"; return 1; }
+  echo '{"theme":"dark","includeCoAuthoredBy":true,"footer":{"showBranch":false}}' > "$f"
+  env HOME="$h" "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/cp.ps1" >/dev/null || { echo "  FAIL: ps1 errored"; return 1; }
+  check "$f" || { echo "  FAIL: ps1 result: $(cat "$f")"; return 1; }
+}
+
 # --- runner ---
 ALL=$(declare -F | awk '{print $3}' | grep '^test_' | sed 's/^test_//')
 SEL="${*:-$ALL}"

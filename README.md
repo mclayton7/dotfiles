@@ -11,6 +11,7 @@ My shell, prompt, git, ssh, tmux (and psmux on Windows) and vim config for macOS
 - **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
 - **Claude Code** (only where it's installed): no `Co-Authored-By`/"Generated with Claude Code" attribution in commits and PRs, and a shared status line (`~/.claude/statusline.sh`: model, folder, branch, context use, 5-hour and weekly limits; needs jq, and Git Bash on Windows).
+- **GitHub Copilot CLI** (only where it's installed): no `Co-authored-by: Copilot` trailer, plan usage (quota) in the footer, and `~/.copilot/copilot-instructions.md` telling it not to mention Copilot in commit messages.
 - **Shared everywhere:** one starship prompt with an OS icon and per-platform colours (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
 
@@ -67,6 +68,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
 6. If Claude Code is installed (`claude` on PATH or `~/.claude` exists), sets `attribution` and `statusLine` in `~/.claude/settings.json`, keeping everything else in it (backup in `~/.dotfiles-backup/`). Install Claude Code later and the next `apply` does it.
+7. If Copilot CLI is installed (`copilot` on PATH or `~/.copilot` exists), sets `includeCoAuthoredBy: false` and `footer.showQuota: true` in `~/.copilot/settings.json` the same way.
 
 ### Work machines
 
@@ -120,8 +122,8 @@ Keys, tokens and credential files (`.ssh`, `.gnupg`, `.kube`, `.aws`, `.azure`, 
 - `dot_*`, `private_dot_config/`, `private_dot_ssh/`: config files (`.tmpl` = rendered per machine; `private_` keeps `~/.config` at mode 700)
 - `.chezmoidata/`: shared alias and package lists
 - `.chezmoitemplates/`: alias renderers for zsh and PowerShell
-- `dot_claude/`: Claude Code status line
-- `run_*`: backup, ssh-config and Ghostty-config migration, install, PowerShell-profile, Windows Terminal font, Claude Code settings and macOS-defaults scripts
+- `dot_claude/`, `dot_copilot/`: Claude Code status line, Copilot CLI instructions
+- `run_*`: backup, ssh-config and Ghostty-config migration, install, PowerShell-profile, Windows Terminal font, Claude Code and Copilot CLI settings, and macOS-defaults scripts
 - `tests/run.sh`: renders every platform's config on one machine and checks it (needs `chezmoi`, `jq`, `zsh`, `tmux`, `pwsh`, `python3`)
 - `.github/workflows/test.yml`: runs the tests on macOS and Ubuntu, and renders and parses the PowerShell templates on Windows
 - `docs/`: design and build plan
