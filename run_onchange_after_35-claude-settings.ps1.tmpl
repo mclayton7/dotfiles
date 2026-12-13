@@ -1,6 +1,6 @@
 # Managed by chezmoi. Windows only. If Claude Code is installed, turns off the "Co-Authored-By: Claude" trailer
 # and "Generated with Claude Code" footer it adds to commits and PRs, and uses the managed ~/.claude/statusline.sh
-# (run by Claude Code through Git Bash).
+# (run by Claude Code through Git Bash), and turns on the built-in Concise output style.
 # Only those keys are set: Claude Code rewrites settings.json itself, so the file isn't managed as a whole.
 # Re-runs when this script changes, or when Claude Code first appears on this machine:
 #   claude: {{ if or (lookPath "claude") (stat (joinPath .chezmoi.homeDir ".claude")) }}present{{ else }}absent{{ end }}
@@ -25,6 +25,7 @@ try {
     $settings.attribution | Add-Member -NotePropertyName sessionUrl -NotePropertyValue $false -Force
     $settings | Add-Member -NotePropertyName statusLine -Force -NotePropertyValue ([pscustomobject]@{
         type = 'command'; command = 'bash ~/.claude/statusline.sh' })
+    $settings | Add-Member -NotePropertyName outputStyle -NotePropertyValue 'Concise' -Force
 
     $after = ConvertTo-Json -InputObject $settings -Depth 100
     if ($after -ceq $before) { exit 0 }
@@ -34,7 +35,7 @@ try {
         Copy-Item $file (Join-Path $backup 'claude-settings.json')
     }
     Set-Content -Path $file -Value $after -Encoding utf8NoBOM
-    Write-Host "[claude] Set attribution and status line in $file"
+    Write-Host "[claude] Set attribution, status line and output style in $file"
 } catch {
     Write-Host "[claude] Could not update ${file}: $($_.Exception.Message)"
     Write-Host '[claude] Set "attribution": {"commit": "", "pr": ""} in it by hand'
