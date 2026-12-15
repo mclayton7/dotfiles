@@ -8,7 +8,7 @@
 
 function Test-Command($Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 
-if (Test-Command vim) { $env:EDITOR = 'vim'; $env:VISUAL = 'vim' }
+if (Test-Command nvim) { $env:EDITOR = 'nvim'; $env:VISUAL = 'nvim' }
 
 # --- prompt (config: ~/.config/starship.toml) ---
 if (Test-Command starship) {

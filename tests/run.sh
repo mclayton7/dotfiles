@@ -80,7 +80,7 @@ test_gitconfig() {
     [ "$(gitcfg "$p" push.autoSetupRemote)" = "true" ] || { echo "  FAIL: autoSetupRemote $p"; return 1; }
     [ "$(gitcfg "$p" filter.lfs.required)" = "true" ] || { echo "  FAIL: lfs $p"; return 1; }
     [ "$(gitcfg "$p" include.path)" = "~/.gitconfig.local" ] || { echo "  FAIL: include $p"; return 1; }
-    [ "$(gitcfg "$p" core.editor)" = "vim" ] || { echo "  FAIL: editor $p"; return 1; }
+    [ "$(gitcfg "$p" core.editor)" = "nvim" ] || { echo "  FAIL: editor $p"; return 1; }
   done
   [ "$(gitcfg "$MAC" core.autocrlf)" = "input" ] && [ "$(gitcfg "$LINUX" core.autocrlf)" = "input" ] &&
   [ "$(gitcfg "$WSL" core.autocrlf)" = "input" ] && [ "$(gitcfg "$WIN" core.autocrlf)" = "true" ] || { echo "  FAIL: autocrlf"; return 1; }
@@ -153,7 +153,7 @@ test_zshrc() {
     assert_contains "$out" '\.dotnet/tools' && assert_contains "$out" 'STARSHIP_CONFIG="\$HOME/\.config/starship\.toml"' &&
     assert_contains "$out" "alias ggs='git status'" && assert_not_contains "$out" 'oh-my-posh' || return 1
     assert_not_contains "$out" 'tmux new-session' || return 1     # tmux autostart is opt-in
-    assert_contains "$out" '^export EDITOR=vim VISUAL=vim$' && assert_contains "$out" 'setopt hist_ignore_space' &&
+    assert_contains "$out" '^export EDITOR=nvim VISUAL=nvim$' && assert_contains "$out" 'setopt hist_ignore_space' &&
     assert_contains "$out" "alias ll='eza " && assert_contains "$out" "alias ll='ls -la'" &&
     assert_contains "$out" 'zsh-autosuggestions\.zsh' || return 1
     # syntax highlighting is sourced after everything else, including .zshrc.local
@@ -237,15 +237,17 @@ test_tmux() {
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
 }
 
-# vimrc loads cleanly in vim (no errors with or without defaults.vim) and sources ~/.vimrc.local
-test_vimrc() {
-  command -v vim >/dev/null || { echo "  SKIP: no vim"; return 0; }
-  local h="$TMP/vimhome" out
-  mkdir -p "$h"; cp "$REPO/dot_vimrc" "$h/.vimrc"; echo 'let g:local_loaded = 1' > "$h/.vimrc.local"
-  out="$(HOME="$h" vim -Nu "$h/.vimrc" -i NONE -es -c 'if v:errmsg != "" | cquit | endif' -c 'echo &undofile g:local_loaded' -c 'qa!' </dev/null 2>&1)" ||
-    { echo "  FAIL: vim errors: $out"; return 1; }
-  [ -d "$h/.vim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
-  managed_for "$WIN" | grep -qx '.vimrc' && managed_for "$MAC" | grep -qx '.vimrc' || { echo "  FAIL: .vimrc not managed everywhere"; return 1; }
+# Neovim config loads cleanly and sources init.lua.local
+test_neovim() {
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  local h="$TMP/nvimhome" out
+  mkdir -p "$h/.config/nvim"; cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
+  echo 'vim.g.local_loaded = true' > "$h/.config/nvim/init.lua.local"
+  out="$(HOME="$h" nvim --headless -i NONE -c 'if vim.v.errmsg ~= "" then cquit end' -c 'lua io.write(tostring(vim.o.undofile) .. ":" .. tostring(vim.g.local_loaded))' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: Neovim errors: $out"; return 1; }
+  grep -q 'true:true' <<<"$out" || { echo "  FAIL: Neovim config did not load: $out"; return 1; }
+  [ -d "$h/.local/state/nvim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
+  managed_for "$WIN" | grep -qx '.config/nvim/init.lua' && managed_for "$MAC" | grep -qx '.config/nvim/init.lua' || { echo "  FAIL: init.lua not managed everywhere"; return 1; }
 }
 
 PS_PROFILE="private_dot_config/powershell/profile.ps1.tmpl"
@@ -261,7 +263,7 @@ test_pwsh_profile() {
   assert_contains "$out" "PSReadlineChordProvider 'Ctrl\+t'" && assert_contains "$out" 'local\.ps1' &&
   assert_contains "$out" 'function ggs \{ git status @args \}' &&
   assert_contains "$out" 'function ll \{ eza ' && assert_contains "$out" 'function ll \{ Get-ChildItem' &&
-  assert_contains "$out" "EDITOR = 'vim'" || return 1
+  assert_contains "$out" "EDITOR = 'nvim'" || return 1
   # Review Focus 4: identical on work and personal machines (OneDrive syncs this file)
   render "$PS_PROFILE" '{"os":"windows","work":true,"email":"w@x","name":"W"}' > "$TMP/p_work.ps1"
   render "$PS_PROFILE" '{"os":"windows","work":false,"email":"p@x","name":"P"}' > "$TMP/p_home.ps1"
@@ -322,9 +324,11 @@ test_install_scripts() {
 
 test_backup_scripts() {
   local h="$TMP/bkhome"; mkdir -p "$h"; echo "old zshrc" > "$h/.zshrc"; echo "[user]" > "$h/.gitconfig"
+  mkdir -p "$h/.config/nvim"; echo 'vim.g.test = true' > "$h/.config/nvim/init.lua"
   render "$BACKUP_SH" "$MAC" > "$TMP/b.sh" && bash -n "$TMP/b.sh" || { echo "  FAIL: sh render"; return 1; }
   env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/b.sh" >/dev/null || { echo "  FAIL: sh run"; return 1; }
   [ "$(cat "$h"/.dotfiles-backup/*/.zshrc)" = "old zshrc" ] && [ -f "$(echo "$h"/.dotfiles-backup/*/.gitconfig)" ] || { echo "  FAIL: sh backup missing"; return 1; }
+  [ -f "$(echo "$h"/.dotfiles-backup/*/.config/nvim/init.lua)" ] || { echo "  FAIL: sh Neovim backup missing"; return 1; }
   [ ! -e "$(echo "$h"/.dotfiles-backup/*)/.tmux.conf" ] || { echo "  FAIL: backed up a file that didn't exist"; return 1; }
   render "$BACKUP_PS" "$WIN" > "$TMP/b.ps1" && pwsh_parses "$TMP/b.ps1" || { echo "  FAIL: ps1 render"; return 1; }
   local h2="$TMP/bkhome2"; mkdir -p "$h2"; echo "[user]" > "$h2/.gitconfig"

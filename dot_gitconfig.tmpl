@@ -35,7 +35,7 @@
 	process = git-lfs filter-process
 	required = true
 [core]
-	editor = vim
+	editor = nvim
 	# delta when installed, plain less otherwise
 	pager = "if command -v delta >/dev/null 2>&1; then delta; else less; fi"
 {{- if eq .os "windows" }}

@@ -1,8 +1,8 @@
 # dotfiles
 
-My shell, prompt, git, ssh, tmux (and psmux on Windows) and vim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
+My shell, prompt, git, ssh, tmux (and psmux on Windows) and Neovim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
-- **vim**: plugin-free `.vimrc` (system clipboard, persistent undo, space as leader); git uses vim as its editor.
+- **Neovim**: plugin-free Lua config (system clipboard, persistent undo, space as leader); git uses Neovim as its editor.
 - **Ghostty** (macOS): CaskaydiaCove Nerd Font, ssh integration, and (if you chose tmux autostart) opens straight into tmux.
 - **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship, autosuggestions and syntax highlighting; optional tmux autostart.
 - **git**: delta for diffs (when installed), `pull --ff-only`, prune on fetch, rerere, zdiff3 conflicts (needs git 2.35+), gh for GitHub HTTPS auth on every OS.
@@ -63,7 +63,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 ### What `apply` does the first time
 
 1. Moves an existing hand-written `~/.ssh/config` to `~/.ssh/config.local` (your hosts keep working; the managed config includes it).
-2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.vimrc` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`. On macOS, any Ghostty config in `~/Library/Application Support/com.mitchellh.ghostty/` is moved there too, so it can't override the managed one.
+2. Backs up your existing `.zshrc`, `.zshenv`, `.zprofile`, `.gitconfig`, `.tmux.conf`, `.config/nvim` (and on Windows, the PowerShell profile and, if changed, Windows Terminal's `settings.json`) to `~/.dotfiles-backup/<date>/`. On macOS, any Ghostty config in `~/Library/Application Support/com.mitchellh.ghostty/` is moved there too, so it can't override the managed one.
 3. Installs the core tools (git, gh, glab, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed and carries on. On Ubuntu 22.04, `git-delta`, `eza` and `glab` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
@@ -96,7 +96,7 @@ If your company doesn't allow signing in to a personal GitHub account, make this
 |---|---|
 | `~/.zshrc.local` | zsh: company proxy, internal tools, one-off PATH entries |
 | `~/.config/powershell/local.ps1` | the same for PowerShell |
-| `~/.vimrc.local` | vim: extra settings or plugins for this machine only |
+| `~/.config/nvim/init.lua.local` | Neovim: extra settings or plugins for this machine only |
 | `~/.gitconfig.local` | git: signing key, work-only settings (overrides the shared config) |
 | `~/.ssh/config.local` | ssh: your `Host` entries (included before the shared defaults, so its settings win) |
 
