@@ -238,6 +238,21 @@ test_tmux() {
 }
 
 # Neovim config preserves Vim settings and loads local overrides in order
+test_neovim_release() {
+  local out version arch asset
+  version="$(render_str '{{ .neovim.version }}' "$LINUX")" || return 1
+  for arch in amd64 arm64; do
+    case "$arch" in amd64) asset=x86_64 ;; arm64) asset=arm64 ;; esac
+    out="$(render .chezmoiexternal.toml.tmpl "{\"os\":\"linux\",\"chezmoi\":{\"arch\":\"$arch\"}}")" || return 1
+    assert_contains "$out" "nvim-$version" &&
+    assert_contains "$out" "nvim-linux-$asset\\.tar\\.gz" &&
+    assert_contains "$out" 'checksum\.sha256 = "[a-f0-9]{64}"' || return 1
+  done
+  [ "$(render dot_local/bin/symlink_nvim.tmpl "$LINUX")" = "../opt/nvim-$version/bin/nvim" ] ||
+    { echo "  FAIL: Neovim release link"; return 1; }
+  out="$(managed_for "$WIN")" && assert_not_contains "$out" '^\.local/bin/nvim$' || return 1
+}
+
 test_neovim() {
   local h="$TMP/nvimhome" out
   managed_for "$WIN" | grep -qx '.config/nvim/init.lua' && managed_for "$MAC" | grep -qx '.config/nvim/init.lua' || { echo "  FAIL: init.lua not managed everywhere"; return 1; }
@@ -253,6 +268,79 @@ test_neovim() {
     -c 'lua assert(not vim.o.termguicolors)' -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
     { echo "  FAIL: Neovim without truecolor: $out"; return 1; }
   [ -d "$h/.local/state/nvim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
+}
+
+test_neovim_spider() {
+  local h="$TMP/spiderhome" out p
+  for p in "$MAC" "$LINUX" "$WIN"; do
+    out="$(render .chezmoiexternal.toml.tmpl "$p")" || return 1
+    assert_contains "$out" 'nvim-plugins/nvim-spider' &&
+    assert_contains "$out" 'https://github\.com/chrisgrieser/nvim-spider\.git' || return 1
+  done
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  mkdir -p "$h/.config/nvim" "$h/.local/share/nvim-plugins/nvim-spider/lua"
+  cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
+  cat > "$h/.local/share/nvim-plugins/nvim-spider/lua/spider.lua" <<'LUA'
+return {
+  motion = function(key)
+    vim.g.spider_motion = key
+    vim.api.nvim_win_set_cursor(0, { 1, 2 })
+  end,
+}
+LUA
+  out="$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u NVIM_APPNAME HOME="$h" nvim --headless -i NONE \
+    -c 'lua vim.api.nvim_buf_set_lines(0, 0, -1, false, {"myVariableName"}); vim.cmd("normal w"); assert(vim.g.spider_motion == "w"); assert(vim.api.nvim_win_get_cursor(0)[2] == 2); vim.cmd("normal 0dw"); assert(vim.api.nvim_get_current_line() == "VariableName"); for _, mode in ipairs({"n", "o", "x"}) do for _, key in ipairs({"w", "e", "b", "ge"}) do assert(vim.fn.maparg(key, mode) ~= "") end end' \
+    -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: nvim-spider mappings: $out"; return 1; }
+}
+
+test_neovim_surround_fzf() {
+  local h="$TMP/pluginhome" out p
+  for p in "$MAC" "$LINUX" "$WIN"; do
+    out="$(render .chezmoiexternal.toml.tmpl "$p")" || return 1
+    assert_contains "$out" 'https://github\.com/kylechui/nvim-surround\.git' &&
+    assert_contains "$out" 'https://github\.com/ibhagwan/fzf-lua\.git' || return 1
+  done
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  mkdir -p "$h/.config/nvim" "$h/.local/share/nvim-plugins/nvim-surround/lua" "$h/.local/share/nvim-plugins/fzf-lua/lua"
+  cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
+  echo 'return { setup = function() vim.g.surround_loaded = true end }' > "$h/.local/share/nvim-plugins/nvim-surround/lua/nvim-surround.lua"
+  echo 'return { files = function() vim.g.picker = "files" end, live_grep = function() vim.g.picker = "grep" end, buffers = function() vim.g.picker = "buffers" end }' > "$h/.local/share/nvim-plugins/fzf-lua/lua/fzf-lua.lua"
+  out="$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u NVIM_APPNAME HOME="$h" nvim --headless -i NONE \
+    -c 'lua assert(vim.g.surround_loaded); for _, pair in ipairs({{"ff", "files"}, {"fg", "grep"}, {"fb", "buffers"}}) do vim.api.nvim_feedkeys(" " .. pair[1], "xt", false); assert(vim.g.picker == pair[2]) end' \
+    -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: surround/fzf setup: $out"; return 1; }
+}
+
+test_neovim_lsp() {
+  local h="$TMP/lsphome" out
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  nvim --headless -u NONE -c 'if !has("nvim-0.11.3") | cquit | endif' -c 'qa!' >/dev/null 2>&1 ||
+    { echo "  SKIP: Neovim older than 0.11.3"; return 0; }
+  mkdir -p "$h/.config/nvim" "$h/.local/share/nvim-plugins/mason.nvim-v2/lua" "$h/.local/share/nvim-plugins/nvim-lspconfig-v2"
+  cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
+  echo 'return { setup = function() vim.g.mason_setup = true end }' > "$h/.local/share/nvim-plugins/mason.nvim-v2/lua/mason.lua"
+  cat > "$h/.local/share/nvim-plugins/mason.nvim-v2/lua/mason-registry.lua" <<'LUA'
+local M = {}
+function M.is_installed(name) return name == "pyright" end
+function M.refresh(callback) callback(true) end
+function M.has_package() return true end
+function M.get_package(name)
+  local p = { callbacks = {} }
+  function p:once(event, callback) self.callbacks[event] = callback end
+  function p:install()
+    vim.g["installed_" .. name] = true
+    self.callbacks["install:success"]()
+  end
+  return p
+end
+return M
+LUA
+  out="$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u NVIM_APPNAME HOME="$h" nvim --headless -i NONE \
+    --cmd 'lua vim.g.enabled_servers = {}; vim.lsp.enable = function(name, enabled) local t = vim.g.enabled_servers; t[#t + 1] = name .. ":" .. tostring(enabled); vim.g.enabled_servers = t end' \
+    -c 'lua assert(vim.g.mason_setup); assert(vim.g["installed_csharp-language-server"] and vim.g["installed_rust-analyzer"]); assert(not vim.g.installed_pyright); vim.wait(200, function() return #vim.g.enabled_servers == 7 end); local s = table.concat(vim.g.enabled_servers, ","); for _, name in ipairs({"pyright", "csharp_ls", "rust_analyzer"}) do assert(s:find(name .. ":nil", 1, true)) end; assert(s:find("csharp_ls:false,csharp_ls:nil", 1, true)); assert(s:find("rust_analyzer:false,rust_analyzer:nil", 1, true)); vim.api.nvim_exec_autocmds("LspAttach", { buffer = 0, data = { client_id = 1 } }); for _, key in ipairs({"gd", "gr", "K", " rn", " ca"}) do assert(vim.fn.maparg(key, "n") ~= "") end' \
+    -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: language server setup: $out"; return 1; }
 }
 
 PS_PROFILE="private_dot_config/powershell/profile.ps1.tmpl"

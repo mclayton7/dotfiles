@@ -68,3 +68,6 @@ README.md
 .config/ghostty
 .config/ghostty/**
 {{- end }}
+{{- if or (ne .os "linux") (not (hasKey .neovim.linux .chezmoi.arch)) }}
+.local/bin/nvim
+{{- end }}

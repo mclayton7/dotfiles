@@ -17,12 +17,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq zsh tmux neovim jq
+          sudo apt-get install -y -qq zsh tmux jq
           sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          cfg="$RUNNER_TEMP/chezmoi.toml"
+          touch "$cfg"
+          version="$("$HOME/.local/bin/chezmoi" --source . --config "$cfg" execute-template '{{ .neovim.version }}')"
+          "$HOME/.local/bin/chezmoi" --source . --config "$cfg" --override-data '{"os":"linux","wsl":false}' \
+            apply --parent-dirs "$HOME/.local/opt/nvim-$version" "$HOME/.local/bin/nvim"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install chezmoi tmux jq
+        run: brew install chezmoi tmux jq neovim
       - name: Run tests
         run: bash tests/run.sh
 

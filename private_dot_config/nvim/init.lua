@@ -79,6 +79,100 @@ vim.keymap.set("v", "<", "<gv")
 vim.keymap.set("v", ">", ">gv")
 vim.keymap.set("n", "Y", "y$")
 
+local spider_dir = vim.fn.expand("~/.local/share/nvim-plugins/nvim-spider")
+if vim.fn.isdirectory(spider_dir) == 1 then
+  vim.opt.runtimepath:prepend(spider_dir)
+  for _, motion in ipairs({ "w", "e", "b", "ge" }) do
+    vim.keymap.set({ "n", "o", "x" }, motion, "<cmd>lua require('spider').motion('" .. motion .. "')<CR>")
+  end
+else
+  vim.notify("nvim-spider is not installed; run chezmoi apply", vim.log.levels.WARN)
+end
+
+local surround_dir = vim.fn.expand("~/.local/share/nvim-plugins/nvim-surround")
+if vim.fn.isdirectory(surround_dir) == 1 then
+  vim.opt.runtimepath:prepend(surround_dir)
+  require("nvim-surround").setup()
+else
+  vim.notify("nvim-surround is not installed; run chezmoi apply", vim.log.levels.WARN)
+end
+
+local fzf_dir = vim.fn.expand("~/.local/share/nvim-plugins/fzf-lua")
+if vim.fn.isdirectory(fzf_dir) == 1 then
+  vim.opt.runtimepath:prepend(fzf_dir)
+  vim.keymap.set("n", "<leader>ff", function() require("fzf-lua").files() end, { desc = "Find files" })
+  vim.keymap.set("n", "<leader>fg", function() require("fzf-lua").live_grep() end, { desc = "Search text" })
+  vim.keymap.set("n", "<leader>fb", function() require("fzf-lua").buffers() end, { desc = "Find buffers" })
+else
+  vim.notify("fzf-lua is not installed; run chezmoi apply", vim.log.levels.WARN)
+end
+
+local mason_dir = vim.fn.expand("~/.local/share/nvim-plugins/mason.nvim-v2")
+local lspconfig_dir = vim.fn.expand("~/.local/share/nvim-plugins/nvim-lspconfig-v2")
+if vim.fn.has("nvim-0.11.3") == 0 then
+  vim.notify("LSP requires Neovim 0.11.3 or newer", vim.log.levels.WARN)
+elseif vim.fn.isdirectory(mason_dir) == 1 and vim.fn.isdirectory(lspconfig_dir) == 1 then
+  vim.opt.runtimepath:prepend(mason_dir)
+  vim.opt.runtimepath:prepend(lspconfig_dir)
+  require("mason").setup()
+  local servers = {
+    { package = "pyright", config = "pyright" },
+    { package = "csharp-language-server", config = "csharp_ls" },
+    { package = "rust-analyzer", config = "rust_analyzer" },
+  }
+  for _, server in ipairs(servers) do
+    vim.lsp.enable(server.config)
+  end
+
+  vim.api.nvim_create_autocmd("LspAttach", {
+    callback = function(event)
+      local opts = { buffer = event.buf }
+      vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+      vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
+      vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+      vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
+      vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, opts)
+    end,
+  })
+
+  local registry = require("mason-registry")
+  local missing = false
+  for _, server in ipairs(servers) do
+    if not registry.is_installed(server.package) then missing = true end
+  end
+  if missing then
+    registry.refresh(function(success)
+      if not success then
+        vim.notify("Failed to refresh Mason registry; see :MasonLog", vim.log.levels.ERROR)
+        return
+      end
+      for _, server in ipairs(servers) do
+        if not registry.is_installed(server.package) then
+          if registry.has_package(server.package) then
+            local package = registry.get_package(server.package)
+            package:once("install:success", function()
+              vim.schedule(function()
+                vim.lsp.enable(server.config, false)
+                vim.lsp.enable(server.config)
+              end)
+            end)
+            package:once("install:failed", function()
+              vim.schedule(function()
+                vim.notify("Failed to install " .. server.package .. "; see :MasonLog", vim.log.levels.ERROR)
+              end)
+            end)
+            package:install()
+          else
+            vim.notify("Mason package unavailable: " .. server.package .. "; see :MasonLog", vim.log.levels.ERROR)
+          end
+        end
+      end
+    end)
+  end
+else
+  vim.notify("Mason or nvim-lspconfig is not installed; run chezmoi apply", vim.log.levels.WARN)
+end
+
 -- netrw
 vim.g.netrw_banner = 0
 vim.g.netrw_liststyle = 3

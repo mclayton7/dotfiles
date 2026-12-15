@@ -1,0 +1,9 @@
+neovim:
+  version: v0.13.0
+  linux:
+    amd64:
+      asset: x86_64
+      sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+    arm64:
+      asset: arm64
+      sha256: 2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8

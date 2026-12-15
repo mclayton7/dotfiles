@@ -2,7 +2,7 @@
 
 My shell, prompt, git, ssh, tmux (and psmux on Windows) and Neovim config for macOS, Linux, WSL and Windows (PowerShell 7), managed with [chezmoi](https://chezmoi.io).
 
-- **Neovim**: plugin-free Lua config (system clipboard, persistent undo, space as leader); git uses Neovim as its editor.
+- **Neovim**: Lua config (system clipboard, persistent undo, space as leader); nvim-spider moves through camelCase and snake_case, nvim-surround edits surrounding quotes and brackets, and fzf-lua finds files (`<leader>ff`), searches text (`<leader>fg`), and switches buffers (`<leader>fb`). fzf-lua requires fzf > 0.36. Mason automatically installs Pyright, csharp-ls, and rust-analyzer for LSP support; installation requires Node.js/npm and the .NET SDK, and Rust projects need a Rust toolchain. Use `:Mason` to check installation and `:MasonLog` to diagnose failures. Git uses Neovim as its editor.
 - **Ghostty** (macOS): CaskaydiaCove Nerd Font, ssh integration, and (if you chose tmux autostart) opens straight into tmux.
 - **zsh** (macOS, Linux, WSL): oh-my-zsh, fzf, zoxide, starship, autosuggestions and syntax highlighting; optional tmux autostart.
 - **git**: delta for diffs (when installed), `pull --ff-only`, prune on fetch, rerere, zdiff3 conflicts (needs git 2.35+), gh for GitHub HTTPS auth on every OS.
@@ -44,6 +44,8 @@ gh auth login && gh auth setup-git
 ```
 
 On WSL, the font comes from Windows Terminal on the Windows side. Run the [Windows setup](#windows-powershell-7) too and it's installed and selected for you. To do it by hand, install [CaskaydiaCove Nerd Font](https://www.nerdfonts.com/font-downloads) on Windows, then Settings → Defaults → Appearance → Font face → **CaskaydiaCove Nerd Font**.
+
+On x86-64 and ARM64 Linux, `apply` installs the official Neovim release into `~/.local/opt` and links it in `~/.local/bin`; the distro package is left untouched. The release and checksums are pinned in `.chezmoidata/neovim.yaml`.
 
 ### Windows (PowerShell 7)
 
