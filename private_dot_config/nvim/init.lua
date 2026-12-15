@@ -1,5 +1,5 @@
 -- Managed by chezmoi - edit with `chezmoi edit ~/.config/nvim/init.lua`.
--- Machine-only additions go in ~/.config/nvim/init.lua.local.
+-- Machine-only additions go in ~/.vimrc.local or ~/.config/nvim/init.lua.local.
 
 vim.g.mapleader = " "
 
@@ -11,11 +11,14 @@ vim.opt.shiftwidth = 4
 vim.opt.softtabstop = 4
 vim.opt.shiftround = true
 vim.opt.autoindent = true
+vim.opt.smarttab = true
 vim.opt.backspace = "indent,eol,start"
 vim.opt.hidden = true
 vim.opt.nrformats:remove("octal")
 vim.opt.formatoptions:append("j")
-vim.opt.clipboard = "unnamedplus"
+if vim.fn.has("clipboard") == 1 then
+  vim.opt.clipboard:prepend({ "unnamed", "unnamedplus" })
+end
 vim.opt.mouse = "a"
 
 -- Search
@@ -46,8 +49,13 @@ vim.opt.splitright = true
 vim.opt.shortmess:append("c")
 vim.opt.belloff = "all"
 vim.opt.updatetime = 300
-vim.opt.termguicolors = true
+if vim.env.COLORTERM == "truecolor" or vim.env.COLORTERM == "24bit" then
+  vim.opt.termguicolors = true
+end
 vim.opt.background = "dark"
+if vim.fn.globpath(vim.o.runtimepath, "colors/habamax.*") ~= "" then
+  vim.cmd.colorscheme("habamax")
+end
 
 -- Files
 vim.opt.autoread = true
@@ -100,6 +108,10 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+local vim_local = vim.fn.expand("~/.vimrc.local")
+if vim.fn.filereadable(vim_local) == 1 then
+  vim.cmd.source(vim.fn.fnameescape(vim_local))
+end
 local local_config = vim.fn.stdpath("config") .. "/init.lua.local"
 if vim.fn.filereadable(local_config) == 1 then
   dofile(local_config)

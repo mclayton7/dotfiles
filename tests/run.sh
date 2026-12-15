@@ -237,17 +237,22 @@ test_tmux() {
   assert_contains "$(render dot_tmux.conf.tmpl "$LINUX")" 'xclip' || return 1
 }
 
-# Neovim config loads cleanly and sources init.lua.local
+# Neovim config preserves Vim settings and loads local overrides in order
 test_neovim() {
-  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
   local h="$TMP/nvimhome" out
-  mkdir -p "$h/.config/nvim"; cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
-  echo 'vim.g.local_loaded = true' > "$h/.config/nvim/init.lua.local"
-  out="$(HOME="$h" nvim --headless -i NONE -c 'if vim.v.errmsg ~= "" then cquit end' -c 'lua io.write(tostring(vim.o.undofile) .. ":" .. tostring(vim.g.local_loaded))' -c 'qa!' </dev/null 2>&1)" ||
-    { echo "  FAIL: Neovim errors: $out"; return 1; }
-  grep -q 'true:true' <<<"$out" || { echo "  FAIL: Neovim config did not load: $out"; return 1; }
-  [ -d "$h/.local/state/nvim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
   managed_for "$WIN" | grep -qx '.config/nvim/init.lua' && managed_for "$MAC" | grep -qx '.config/nvim/init.lua' || { echo "  FAIL: init.lua not managed everywhere"; return 1; }
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  mkdir -p "$h/.config/nvim"; cp "$REPO/private_dot_config/nvim/init.lua" "$h/.config/nvim/init.lua"
+  echo 'let g:local_order = "vim"' > "$h/.vimrc.local"
+  echo 'vim.g.local_order = vim.g.local_order .. ":lua"' > "$h/.config/nvim/init.lua.local"
+  out="$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u NVIM_APPNAME HOME="$h" COLORTERM=truecolor nvim --headless -i NONE \
+    -c 'lua assert(vim.o.undofile and vim.o.smarttab and vim.o.termguicolors); assert(vim.g.local_order == "vim:lua"); assert(vim.fn.globpath(vim.o.runtimepath, "colors/habamax.*") == "" or vim.g.colors_name == "habamax"); assert(vim.o.clipboard:find("unnamed", 1, true) and vim.o.clipboard:find("unnamedplus", 1, true))' \
+    -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: Neovim errors: $out"; return 1; }
+  out="$(env -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u NVIM_APPNAME HOME="$h" COLORTERM= nvim --headless -i NONE \
+    -c 'lua assert(not vim.o.termguicolors)' -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: Neovim without truecolor: $out"; return 1; }
+  [ -d "$h/.local/state/nvim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
 }
 
 PS_PROFILE="private_dot_config/powershell/profile.ps1.tmpl"

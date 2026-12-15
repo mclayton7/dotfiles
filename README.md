@@ -96,7 +96,8 @@ If your company doesn't allow signing in to a personal GitHub account, make this
 |---|---|
 | `~/.zshrc.local` | zsh: company proxy, internal tools, one-off PATH entries |
 | `~/.config/powershell/local.ps1` | the same for PowerShell |
-| `~/.config/nvim/init.lua.local` | Neovim: extra settings or plugins for this machine only |
+| `~/.vimrc.local` | Vimscript settings shared with Neovim, loaded before its Lua overrides |
+| `~/.config/nvim/init.lua.local` | Neovim: extra Lua settings or plugins for this machine only |
 | `~/.gitconfig.local` | git: signing key, work-only settings (overrides the shared config) |
 | `~/.ssh/config.local` | ssh: your `Host` entries (included before the shared defaults, so its settings win) |
 
