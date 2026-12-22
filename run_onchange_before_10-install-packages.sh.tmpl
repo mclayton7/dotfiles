@@ -2,6 +2,9 @@
 # Managed by chezmoi. Installs core tools (macOS: Homebrew, Linux/WSL: apt + official installers).
 # Best-effort: a failure is reported at the end and never aborts `chezmoi apply`.
 # packages hash: {{ .packages | toJson | sha256sum }}
+{{- /* A failed run leaves this marker, which changes the rendered script, so the next apply retries. */}}
+{{- $marker := joinPath .chezmoi.homeDir ".local/state/dotfiles/install-failed" }}
+# last failure: {{ if stat $marker }}{{ include $marker | sha256sum }}{{ else }}none{{ end }}
 set -u
 failed=()
 note() { echo "[install] $*"; }
@@ -55,7 +58,8 @@ install_script() {  # install_script <name> <url> [args...]
   command -v "$name" >/dev/null 2>&1 && return 0
   note "installing $name"
   f="$(mktemp)"
-  if curl -fsSL "$url" -o "$f" && bash "$f" "$@"; then :; else failed+=("$name (install script)"); fi
+  # sh, not bash: starship's installer refuses to run under bash
+  if curl -fsSL "$url" -o "$f" && sh "$f" "$@"; then :; else failed+=("$name (install script)"); fi
   rm -f "$f"
 }
 {{- range .packages.script }}
@@ -64,15 +68,32 @@ install_script {{ .name | quote }} {{ .url | quote }}{{ range .args }} {{ . | re
 
 # zsh as login shell
 if [ "$(basename "${SHELL:-}")" != "zsh" ] && command -v zsh >/dev/null 2>&1; then
-  note "setting login shell to zsh (asks for your password)"
-  chsh -s "$(command -v zsh)" || failed+=("chsh to zsh")
+  if grep -q "^$(id -un):" /etc/passwd; then
+    note "setting login shell to zsh (asks for your password)"
+    chsh -s "$(command -v zsh)" || failed+=("chsh to zsh")
+  elif ! grep -qs 'dotfiles: start zsh' "$HOME/.bashrc"; then
+    # Domain account (SSSD/LDAP): chsh only edits /etc/passwd, so hand over from bash instead.
+    note "domain account, chsh can't change its shell: starting zsh from ~/.bashrc"
+    cat >> "$HOME/.bashrc" <<'BASHRC' || failed+=("zsh handover in ~/.bashrc")
+
+# dotfiles: start zsh (DOTFILES_ZSH is set after the first handover, so typing `bash` still gives bash)
+if [[ $- == *i* && -z "${BASH_EXECUTION_STRING:-}" && -z "${DOTFILES_ZSH:-}" ]] && command -v zsh >/dev/null 2>&1; then
+  export DOTFILES_ZSH=1 SHELL="$(command -v zsh)"
+  if shopt -q login_shell; then exec zsh -l; else exec zsh; fi
+fi
+BASHRC
+  fi
 fi
 {{- end }}
 
+# Always exit 0: a non-zero exit here would stop chezmoi before it writes any config files.
+marker="$HOME/.local/state/dotfiles/install-failed"
 if [ "${#failed[@]}" -gt 0 ]; then
+  mkdir -p "${marker%/*}" && printf '%s\n' "$(date) $$" "${failed[@]}" > "$marker"
   echo "[install] Failed: ${failed[*]}"
   echo "[install] Everything else was installed. Fix the items above and run 'chezmoi apply' again."
 else
+  rm -f "$marker"
   echo "[install] All packages present."
 fi
 exit 0

@@ -18,6 +18,15 @@
 {{- end -}}
 # Remember where this repo is cloned (e.g. ~/dotfiles), so later commands don't fall back to ~/.local/share/chezmoi.
 sourceDir = {{ .chezmoi.sourceDir | quote }}
+{{- if eq .chezmoi.os "linux" }}
+# Hardened machines mount /tmp noexec, so run scripts from the home directory.
+scriptTempDir = {{ joinPath .chezmoi.homeDir ".cache/chezmoi-scripts" | quote }}
+{{-   $umask := output "sh" "-c" "sed -nE 's/^umask 0?([0-7]{3})$/\\1/p' /etc/profile 2>/dev/null | tail -n 1" | trim }}
+{{-   if $umask }}
+# Pinned to /etc/profile's umask: other kinds of shell can differ, and file modes would then flip on every apply.
+umask = 0o{{ $umask }}
+{{-   end }}
+{{- end }}
 
 [data]
     name = {{ $name | quote }}

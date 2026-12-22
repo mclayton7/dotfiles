@@ -405,6 +405,7 @@ test_install_scripts() {
   assert_not_contains "$out" 'chsh-called' || return 1           # already zsh -> no chsh
   out="$(env -i HOME="$h" SHELL=/bin/bash PATH="$fb:/usr/bin:/bin" bash "$TMP/i_lin.sh" 2>&1)"
   assert_contains "$out" 'chsh-called' || return 1               # bash -> chsh to zsh
+  [ -s "$h/.local/state/dotfiles/install-failed" ] || { echo "  FAIL: no retry marker after a failure"; return 1; }
   render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win2.ps1"
   out="$(env -i HOME="$h" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win2.ps1" 2>&1)" || { echo "  FAIL: windows script exited non-zero: $out"; return 1; }
   assert_contains "$out" 'Failed:.*winget' || return 1
@@ -634,6 +635,28 @@ test_ghostty_migrate() {
 }
 
 # An app installed by hand must not make brew bundle fail; otherwise its cask is installed.
+test_install_domain_account() {     # not in /etc/passwd: no chsh, hand over from ~/.bashrc once
+  local fb="$TMP/dombin" h="$TMP/domhome" out i
+  mkdir -p "$fb" "$h"
+  render "$INSTALL_SH" "$LINUX" > "$TMP/i_dom.sh" || { echo "  FAIL: render"; return 1; }
+  printf '#!/bin/sh\necho no.such.user\n' > "$fb/id"
+  printf '#!/bin/sh\necho chsh-called\n' > "$fb/chsh"
+  printf '#!/bin/sh\nexit 0\n' > "$fb/dpkg"; cp "$fb/dpkg" "$fb/sudo"; cp "$fb/dpkg" "$fb/apt-get"
+  printf '#!/bin/sh\necho "zsh-started $*"\n' > "$fb/zsh"
+  # fake installer that, like starship's, refuses bash
+  printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\necho "[ -z \\"\\$BASH_VERSION\\" ] || [ -n \\"\\$POSIXLY_CORRECT\\" ] || exit 1" > "$2"\n' > "$fb/curl"
+  chmod +x "$fb"/*
+  mkdir -p "$h/.local/state/dotfiles"; echo old > "$h/.local/state/dotfiles/install-failed"
+  for i in 1 2; do out="$(env -i HOME="$h" SHELL=/bin/bash PATH="$fb:/usr/bin:/bin" bash "$TMP/i_dom.sh" 2>&1)"; done
+  assert_not_contains "$out" 'chsh-called' && assert_contains "$out" 'All packages present' || return 1
+  [ ! -e "$h/.local/state/dotfiles/install-failed" ] || { echo "  FAIL: marker kept after success"; return 1; }
+  [ "$(grep -c 'dotfiles: start zsh' "$h/.bashrc")" = 1 ] || { echo "  FAIL: handover not added exactly once"; return 1; }
+  out="$(env -i HOME="$h" PATH="$fb:/usr/bin:/bin" bash --rcfile "$h/.bashrc" -i </dev/null 2>&1)"
+  assert_contains "$out" 'zsh-started' || return 1
+  out="$(env -i HOME="$h" PATH="$fb:/usr/bin:/bin" DOTFILES_ZSH=1 bash --rcfile "$h/.bashrc" -i </dev/null 2>&1; env -i HOME="$h" PATH="$fb:/usr/bin:/bin" bash --rcfile "$h/.bashrc" -ic 'echo ran' 2>&1)"
+  assert_not_contains "$out" 'zsh-started'
+}
+
 test_install_existing_app() {
   local fb="$TMP/brewbin" h="$TMP/brewhome" app="$TMP/Fake.app" out
   mkdir -p "$fb" "$h"
