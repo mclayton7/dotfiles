@@ -7,6 +7,7 @@ format = """
 [](seg_os)\
 $os\
 $username\
+$hostname\
 [](bg:seg_dir fg:seg_os)\
 $directory\
 [](fg:seg_dir bg:seg_git)\
@@ -42,7 +43,14 @@ $character"""
 show_always = true
 style_user = "bg:seg_os"
 style_root = "bg:seg_os"
-format = '[$user ]($style)'
+format = '[$user]($style)'
+disabled = false
+
+# Always shown (not just over SSH): inside tmux, the SSH variables can be stale
+[hostname]
+ssh_only = false
+style = "bg:seg_os"
+format = '[@$hostname ]($style)'
 disabled = false
 
 # Icon for the current operating system (Ubuntu, macOS, Windows, ...)
