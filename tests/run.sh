@@ -115,12 +115,13 @@ test_gitconfig() {
   [ "$(render dot_gitconfig.tmpl "$MAC" | grep -E '^\[' | tail -1)" = "[include]" ] || { echo "  FAIL: include not last"; return 1; }
 }
 
-test_git_ignore() {               # work machines also keep CLAUDE.md and .claude/ out of repos
+test_git_ignore() {               # work machines also keep CLAUDE.md, AGENTS.md and .claude/ out of repos
   local w p
   w="$(render private_dot_config/git/ignore.tmpl '{"work":true}')"; p="$(render private_dot_config/git/ignore.tmpl '{"work":false}')"
   for x in '^\*\*/\.claude/settings\.local\.json$' '^\.codegraph/$'; do
     assert_contains "$w" "$x" && assert_contains "$p" "$x" || return 1
   done
+  assert_contains "$w" '^AGENTS\.md$' && assert_not_contains "$p" '^AGENTS\.md$' || return 1
   assert_contains "$w" '^CLAUDE\.md$' && assert_contains "$w" '^\.claude/$' &&
   assert_not_contains "$p" '^CLAUDE\.md$' && assert_not_contains "$p" '^\.claude/$'
 }
@@ -679,6 +680,13 @@ test_claude_settings() {
   check() {   # check <settings-file>: attribution off, other keys kept
     jq -e '.attribution == {"commit":"","pr":"","sessionUrl":false} and .theme == "dark" and .statusLine.command == "bash ~/.claude/statusline.sh"' "$1" >/dev/null
   }
+  check_plugins() {   # check_plugins <settings-file>: only the general .NET plugin on, unrelated plugins kept
+    jq -e '.enabledPlugins["dotnet@dotnet-agent-skills"] == true and .enabledPlugins["other@x"] == true
+      and ([.enabledPlugins | to_entries[] | select(.key | test("^dotnet.+@dotnet-agent-skills$")) | .value] == [range(13) | false])
+      and .extraKnownMarketplaces["dotnet-agent-skills"].source.repo == "dotnet/skills"' "$1" >/dev/null
+  }
+  local plug='{"theme":"dark","enabledPlugins":{"other@x":true,"dotnet11@dotnet-agent-skills":true}}' macw winw
+  macw="$(jq -c '.work=true' <<<"$MAC")"; winw="$(jq -c '.work=true' <<<"$WIN")"
   # bash: no Claude -> nothing created
   mkdir -p "$h"
   render "$CLAUDE_SH" "$MAC" > "$TMP/c.sh" || { echo "  FAIL: render"; return 1; }
@@ -691,6 +699,14 @@ test_claude_settings() {
   check "$f" || { echo "  FAIL: sh result: $(cat "$f")"; return 1; }
   ls "$h"/.dotfiles-backup/*/claude-settings.json >/dev/null 2>&1 || { echo "  FAIL: no backup"; return 1; }
   out="$(env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh")"; [ -z "$out" ] || { echo "  FAIL: rerun printed: $out"; return 1; }
+  # bash: plugin choices on work machines only
+  render "$CLAUDE_SH" "$macw" > "$TMP/cw.sh" || { echo "  FAIL: render work"; return 1; }
+  echo "$plug" > "$f"; env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cw.sh" >/dev/null
+  check "$f" && check_plugins "$f" || { echo "  FAIL: sh plugins: $(cat "$f")"; return 1; }
+  render "$CLAUDE_SH" "$(jq -c '.work=false' <<<"$MAC")" > "$TMP/cp.sh"
+  echo "$plug" > "$f"; env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/cp.sh" >/dev/null
+  jq -e --argjson p "$plug" '.enabledPlugins == $p.enabledPlugins and (has("extraKnownMarketplaces") | not)' "$f" >/dev/null ||
+    { echo "  FAIL: plugins changed on a personal machine"; return 1; }
   # bash: invalid JSON left alone
   echo '{nope' > "$f"; env -i HOME="$h" PATH=/usr/bin:/bin bash "$TMP/c.sh" >/dev/null
   [ "$(cat "$f")" = '{nope' ] || { echo "  FAIL: invalid JSON overwritten"; return 1; }
@@ -711,6 +727,10 @@ test_claude_settings() {
   echo '{"theme":"dark","attribution":{"commit":"x"}}' > "$f"
   env HOME="$h" "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/c.ps1" >/dev/null || { echo "  FAIL: ps1 errored"; return 1; }
   check "$f" || { echo "  FAIL: ps1 result: $(cat "$f")"; return 1; }
+  render "$CLAUDE_PS" "$winw" > "$TMP/cw.ps1" && pwsh_parses "$TMP/cw.ps1" || { echo "  FAIL: work ps1 parse"; return 1; }
+  echo "$plug" > "$f"
+  env HOME="$h" "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/cw.ps1" >/dev/null || { echo "  FAIL: work ps1 errored"; return 1; }
+  check "$f" && check_plugins "$f" || { echo "  FAIL: ps1 plugins: $(cat "$f")"; return 1; }
 }
 
 # Copilot CLI: no Co-authored-by, quota in footer, only where Copilot is installed; other settings kept

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Managed by chezmoi. If Claude Code is installed, turns off the "Co-Authored-By: Claude" trailer and
 # "Generated with Claude Code" footer it adds to commits and PRs, uses the managed ~/.claude/statusline.sh, and turns on
-# the built-in Concise output style.
+# the built-in Concise output style. On work machines, also adds the dotnet/skills marketplace with only its general
+# `dotnet` plugin on: the others cost context in every session, so turn one on when needed (`claude plugin enable ...`;
+# the next change to this script turns it off again).
 # Only those keys are set: Claude Code rewrites settings.json itself, so the file isn't managed as a whole.
 # Re-runs when this script changes, or when Claude Code first appears on this machine:
 #   claude: {{ if or (lookPath "claude") (stat (joinPath .chezmoi.homeDir ".claude")) }}present{{ else }}absent{{ end }}
@@ -18,6 +20,26 @@ file="$dir/settings.json"
 mkdir -p "$dir"
 [ -s "$file" ] || echo '{}' > "$file"
 patch='{"attribution":{"commit":"","pr":"","sessionUrl":false},"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"},"outputStyle":"Concise"}'
+{{- if .work }}
+plugins="$(jq -n '
+  {extraKnownMarketplaces: {"dotnet-agent-skills": {source: {source: "github", repo: "dotnet/skills"}}},
+   enabledPlugins: ({"dotnet@dotnet-agent-skills": true} + ([
+     "dotnet-advanced",
+     "dotnet-ai",
+     "dotnet-aspnetcore",
+     "dotnet-blazor",
+     "dotnet-data",
+     "dotnet-diag",
+     "dotnet-msbuild",
+     "dotnet-nuget",
+     "dotnet-template-engine",
+     "dotnet-test",
+     "dotnet-test-migration",
+     "dotnet-upgrade",
+     "dotnet11"
+   ] | map({(. + "@dotnet-agent-skills"): false}) | add))}')"
+patch="$(jq -n --argjson a "$patch" --argjson b "$plugins" '$a * $b')"
+{{- end }}
 if ! new="$(jq --argjson p "$patch" 'if type == "object" then . * $p else error("not a JSON object") end' "$file" 2>/dev/null)"; then
   echo "[claude] Could not read $file as JSON; set \"attribution\": {\"commit\": \"\", \"pr\": \"\"} by hand"
   exit 0
@@ -26,6 +48,6 @@ if [ "$new" != "$(jq . "$file")" ]; then
   backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$backup" && cp "$file" "$backup/claude-settings.json"
   printf '%s\n' "$new" > "$file.tmp" && mv "$file.tmp" "$file"
-  echo "[claude] Set attribution, status line and output style in $file (backup in $backup)"
+  echo "[claude] Set attribution, status line{{ if .work }}, output style and plugins{{ else }} and output style{{ end }} in $file (backup in $backup)"
 fi
 exit 0

@@ -10,7 +10,7 @@ My shell, prompt, git, ssh, tmux (and psmux on Windows) and Neovim config for ma
 - **ssh**: a shared `~/.ssh/config` (agent, keychain on macOS, keep-alives) that includes your machine's `~/.ssh/config.local` first. Keys are never managed.
 - **macOS**: fast key repeat, Finder shows hidden files, extensions and the path bar, no `.DS_Store` on network or USB drives.
 - **PowerShell 7** (Windows): starship, zoxide, PSFzf, same aliases.
-- **Claude Code** (only where it's installed): no `Co-Authored-By`/"Generated with Claude Code" attribution in commits and PRs, and a shared status line (`~/.claude/statusline.sh`: model, folder, branch, context use, 5-hour and weekly limits; needs jq, and Git Bash on Windows).
+- **Claude Code** (only where it's installed): no `Co-Authored-By`/"Generated with Claude Code" attribution in commits and PRs, and a shared status line (`~/.claude/statusline.sh`: model, folder, branch, context use, 5-hour and weekly limits; needs jq, and Git Bash on Windows). On work machines, also the `dotnet/skills` plugins, with only the general `dotnet` one turned on.
 - **GitHub Copilot CLI** (only where it's installed): no `Co-authored-by: Copilot` trailer, plan usage (quota) in the footer, and `~/.copilot/copilot-instructions.md` telling it not to mention Copilot in commit messages.
 - **Shared everywhere:** one starship prompt with an OS icon and per-platform colours (`~/.config/starship.toml`), one alias list, one git config with per-OS settings, one global gitignore.
 - **Key bindings:** Ctrl+R searches history, Ctrl+T picks a file, `z <dir>` jumps, `zi` picks a directory.
@@ -69,7 +69,7 @@ PowerShell 7 must be installed before `apply`: chezmoi runs the Windows scripts 
 3. Installs the core tools (git, gh, glab, fzf, zoxide, fd, bat, ripgrep, jq, delta, eza, shellcheck, tldr, tree, htop and more), including starship and CaskaydiaCove Nerd Font (on macOS and Windows) and psmux (Windows): Homebrew on macOS, apt plus official installers on Linux and WSL, winget plus PSGallery on Windows. If something fails, for example because a work machine blocks it, the installer lists what failed, carries on, and tries again on the next `apply`. For domain accounts, where `chsh` doesn't work, it starts zsh from `~/.bashrc` instead. On Ubuntu 22.04, `git-delta`, `eza` and `glab` aren't in apt and are reported as failed; everything still works without them.
 4. Writes the config files. On Windows, sets the Windows Terminal font (only the font: the rest of `settings.json` is kept, though any comments in it are dropped).
 5. On macOS, applies the `defaults` above (log out and back in for key repeat).
-6. If Claude Code is installed (`claude` on PATH or `~/.claude` exists), sets `attribution` and `statusLine` in `~/.claude/settings.json`, keeping everything else in it (backup in `~/.dotfiles-backup/`). Install Claude Code later and the next `apply` does it.
+6. If Claude Code is installed (`claude` on PATH or `~/.claude` exists), sets `attribution`, `statusLine`, `outputStyle` and, on work machines, the .NET plugin choices in `~/.claude/settings.json`, keeping everything else in it (backup in `~/.dotfiles-backup/`). Install Claude Code later and the next `apply` does it.
 7. If Copilot CLI is installed (`copilot` on PATH or `~/.copilot` exists), sets `includeCoAuthoredBy: false` and `footer.showQuota: true` in `~/.copilot/settings.json` the same way.
 
 ### Work machines
