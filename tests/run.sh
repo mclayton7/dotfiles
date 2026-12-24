@@ -83,7 +83,7 @@ test_gitconfig() {
     [ "$(gitcfg "$p" core.editor)" = "nvim" ] || { echo "  FAIL: editor $p"; return 1; }
   done
   [ "$(gitcfg "$MAC" core.autocrlf)" = "input" ] && [ "$(gitcfg "$LINUX" core.autocrlf)" = "input" ] &&
-  [ "$(gitcfg "$WSL" core.autocrlf)" = "input" ] && [ "$(gitcfg "$WIN" core.autocrlf)" = "true" ] || { echo "  FAIL: autocrlf"; return 1; }
+  [ "$(gitcfg "$WSL" core.autocrlf)" = "input" ] && [ "$(gitcfg "$WIN" core.autocrlf)" = "input" ] || { echo "  FAIL: autocrlf"; return 1; }
   [ "$(gitcfg "$MAC" credential.helper)" = "osxkeychain" ] || { echo "  FAIL: mac helper"; return 1; }
   [ "$(gitcfg "$WIN" credential.helper)" = "manager" ] || { echo "  FAIL: win helper"; return 1; }
   [ "$(gitcfg "$WSL" credential.helper)" = "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe" ] || { echo "  FAIL: wsl helper: $(gitcfg "$WSL" credential.helper)"; return 1; }
@@ -474,7 +474,7 @@ test_stub_empty_profile() {
   assert_contains "$(cat "$prof")" 'profile\.ps1'
 }
 
-test_lf_line_endings() {          # Windows autocrlf=true must not turn scripts into CRLF
+test_lf_line_endings() {          # Git for Windows' default autocrlf=true must not turn scripts into CRLF
   local f
   for f in hooks/pre-commit dot_zshrc.tmpl tests/run.sh run_once_before_00-backup.sh.tmpl; do
     [ "$(git -C "$REPO" check-attr eol -- "$f" | awk '{print $NF}')" = "lf" ] || { echo "  FAIL: $f not eol=lf"; return 1; }

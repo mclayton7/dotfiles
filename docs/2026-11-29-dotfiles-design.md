@@ -53,7 +53,7 @@ Switch from starship (currently default config, no `starship.toml`, so nothing t
 - **Shared aliases**: one list kept in a chezmoi data file and rendered into both zsh and PowerShell syntax, so adding an alias in one place reaches all shells.
 
 ### Other config
-- `.gitconfig`: templated name/email; shared settings (`init.defaultBranch=main`, `push.autoSetupRemote`, LFS filter); per-OS `core.autocrlf` (`input` on Unix, `true` on Windows) and credential helper (osxkeychain / manager on Windows / `git-credential-manager.exe` from WSL if present).
+- `.gitconfig`: templated name/email; shared settings (`init.defaultBranch=main`, `push.autoSetupRemote`, LFS filter); `core.autocrlf=input` on every OS; per-OS credential helper (osxkeychain / manager on Windows / `git-credential-manager.exe` from WSL if present).
 - `~/.config/git/ignore`: migrated as-is.
 - `.tmux.conf` (Unix only): current mouse setting plus clipboard integration per OS. Excluded on Windows via `.chezmoiignore`.
 

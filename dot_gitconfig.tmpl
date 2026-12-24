@@ -38,11 +38,9 @@
 	editor = nvim
 	# delta when installed, plain less otherwise
 	pager = "if command -v delta >/dev/null 2>&1; then delta; else less; fi"
-{{- if eq .os "windows" }}
-	autocrlf = true
-{{- else }}
+	# LF everywhere, Windows included: check out as committed, turn CRLF into LF on commit.
+	# A repo's .gitattributes still wins (e.g. eol=crlf for .bat files).
 	autocrlf = input
-{{- end }}
 [interactive]
 	diffFilter = "if command -v delta >/dev/null 2>&1; then delta --color-only; else cat; fi"
 [delta]
