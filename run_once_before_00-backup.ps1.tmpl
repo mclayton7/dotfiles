@@ -1,12 +1,12 @@
 # Managed by chezmoi. Windows only. Runs once per machine, before chezmoi first overwrites these files.
 # (The PowerShell profile is backed up by the profile-stub script.)
 $dest = Join-Path $HOME (".dotfiles-backup/" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-foreach ($f in @('.gitconfig', '.config\nvim')) {
+foreach ($f in @('.gitconfig', '.config\nvim', 'AppData\Local\nvim')) {
     $src = Join-Path $HOME $f
     if (Test-Path $src) {
         New-Item -ItemType Directory -Force $dest | Out-Null
-        if ($f -eq '.config\nvim') {
-            $nvimDest = Join-Path $dest '.config\nvim'
+        if ($f -like '*\nvim') {
+            $nvimDest = Join-Path $dest $f
             New-Item -ItemType Directory -Force (Split-Path $nvimDest) | Out-Null
             Copy-Item $src $nvimDest -Recurse -Force
         } else {
