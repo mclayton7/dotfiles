@@ -11,6 +11,10 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         if ($LASTEXITCODE -eq 0) { continue }
         Write-Host "[install] winget install $id --scope user"
         winget install --id $id --exact --scope user --silent --accept-source-agreements --accept-package-agreements
+        if ($LASTEXITCODE -eq -1978335216) {   # 0x8A150010, no applicable installer: machine-wide only (e.g. Neovim)
+            Write-Host "[install] $id has no per-user installer; installing for all users (Windows may ask for admin)"
+            winget install --id $id --exact --silent --accept-source-agreements --accept-package-agreements
+        }
         if ($LASTEXITCODE -ne 0) { $failed += "winget $id" }
     }
 }

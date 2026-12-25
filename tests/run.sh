@@ -271,6 +271,20 @@ test_neovim() {
   [ -d "$h/.local/state/nvim/undo" ] || { echo "  FAIL: undo dir not created"; return 1; }
 }
 
+test_neovim_windows_loader() {    # Windows Neovim reads AppData/Local/nvim; the loader there runs the shared config
+  local h="$TMP/nvimwin" out
+  managed_for "$WIN" | grep -qx 'AppData/Local/nvim/init.lua' || { echo "  FAIL: loader not managed on Windows"; return 1; }
+  assert_not_contains "$(managed_for "$MAC")" '^AppData' && assert_not_contains "$(managed_for "$LINUX")" '^AppData' || return 1
+  command -v nvim >/dev/null || { echo "  SKIP: no nvim"; return 0; }
+  mkdir -p "$h/.config/nvim" "$h/AppData/Local/nvim"
+  cp "$REPO/AppData/Local/nvim/init.lua" "$h/AppData/Local/nvim/init.lua"
+  echo 'vim.g.loaded_from = "shared"' > "$h/.config/nvim/init.lua"
+  echo 'vim.g.loaded_from = vim.g.loaded_from .. ":local"' > "$h/.config/nvim/init.lua.local"
+  out="$(env -u XDG_CONFIG_HOME -u NVIM_APPNAME HOME="$h" nvim --headless -i NONE -u "$h/AppData/Local/nvim/init.lua" \
+    -c 'lua assert(vim.g.loaded_from == "shared:local")' -c 'if v:errmsg != "" | cquit | endif' -c 'qa!' </dev/null 2>&1)" ||
+    { echo "  FAIL: loader: $out"; return 1; }
+}
+
 test_neovim_spider() {
   local h="$TMP/spiderhome" out p
   for p in "$MAC" "$LINUX" "$WIN"; do
@@ -410,6 +424,23 @@ test_install_scripts() {
   render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[]}}' > "$TMP/i_win2.ps1"
   out="$(env -i HOME="$h" PATH=/usr/bin:/bin "$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/i_win2.ps1" 2>&1)" || { echo "  FAIL: windows script exited non-zero: $out"; return 1; }
   assert_contains "$out" 'Failed:.*winget' || return 1
+  # winget: retry machine-wide only when there is no per-user installer, not after other failures
+  cat > "$TMP/winget.ps1" <<'PS'
+function winget {
+    $line = "$args"
+    if ($line -like 'list*') { $global:LASTEXITCODE = 1; return }
+    Write-Output "CALL $line"
+    if ($line -like '*Machine.Only*' -and $line -like '*--scope user*') { $global:LASTEXITCODE = -1978335216 }
+    elseif ($line -like '*Broken.Pkg*') { $global:LASTEXITCODE = 5 }
+    else { $global:LASTEXITCODE = 0 }
+}
+PS
+  render "$INSTALL_PS" '{"os":"windows","packages":{"psgallery":[],"winget":["Machine.Only","Broken.Pkg"]}}' |
+    sed '/^# Nerd Font/,/^if (-not (Install-Cask/d' >> "$TMP/winget.ps1"
+  out="$("$(command -v pwsh)" -NoProfile -NonInteractive -File "$TMP/winget.ps1" 2>&1)" || { echo "  FAIL: winget script: $out"; return 1; }
+  [ "$(grep -c 'CALL install --id Machine.Only' <<<"$out")" = 2 ] && [ "$(grep -c 'CALL install --id Broken.Pkg' <<<"$out")" = 1 ] ||
+    { echo "  FAIL: winget retries: $out"; return 1; }
+  assert_contains "$out" 'Failed: winget Broken\.Pkg$' || return 1
   # re-runs when the package list changes
   local h1 h2
   h1="$(render "$INSTALL_SH" "$MAC" | grep 'packages hash')"

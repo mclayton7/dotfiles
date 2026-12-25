@@ -51,6 +51,8 @@ README.md
 35-claude-settings.sh
 36-copilot-settings.sh
 {{- else }}
+AppData
+AppData/**
 .config/powershell
 .config/powershell/**
 00-backup.ps1
